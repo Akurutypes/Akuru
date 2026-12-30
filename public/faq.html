@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17181c" id="metaThemeColor" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>FAQ &amp; Typing Help — Akuru Sinhala Unicode Converter</title>
+    <meta
+      name="description"
+      content="Answers to common questions about typing Singlish to Sinhala Unicode, using hard conjunct letters, offline PWA install, JSON backups, and privacy on Akuru."
+    />
+    <meta name="author" content="Madhuka Premathilaka" />
+    <link rel="canonical" href="https://www.yachakaya.site/faq.html" />
+    <meta property="og:site_name" content="Akuru" />
+    <meta property="og:url" content="https://www.yachakaya.site/faq.html" />
+    <meta property="og:title" content="FAQ & Typing Help — Akuru Sinhala Unicode Converter" />
+    <meta
+      property="og:description"
+      content="Complete FAQ and troubleshooting guide for typing Singlish and English to Sinhala Unicode with Akuru."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FAQ & Typing Help — Akuru Sinhala Unicode Converter" />
+    <meta
+      name="twitter:description"
+      content="Complete FAQ and troubleshooting guide for typing Singlish and English to Sinhala Unicode with Akuru."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I type long vowels in Singlish mode?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Repeat the vowel letter to get the long Sinhala vowel sound: a gives අ and aa gives ආ, ae gives ඇ and aae gives ඈ, i gives ඉ and ii gives ඊ, u gives උ and uu gives ඌ, e gives එ and ee gives ඒ, o gives ඔ and oo gives ඕ."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why do capital letters give different Sinhala characters?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Capital letters distinguish retroflex and aspirated consonants from regular ones: for example n gives න while N gives ණ, l gives ල while L gives ළ, t gives ට while T gives ඨ, and s/sh/Sh produce ස/ශ/ෂ."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I type special Sinhala conjuncts like ශ්‍රී, ශ්‍රා, ක්‍ෂ, ඥ, and ළු?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Use phonetic shortcuts such as shrii for ශ්‍රී, shraa for ශ්‍රා, ksha for ක්‍ෂ, gna for ඥ, nya for ඤ, and Lu for ළු. You can also tap them directly inside Akuru's Hard Words and Hal & Kombu library."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use Akuru output in WhatsApp, YouTube, Word, and Google Docs?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Akuru produces standard Sinhala Unicode, so you can paste it straight into WhatsApp, Facebook, YouTube, Instagram, Google Docs, Microsoft Word, email, and modern browsers across Android, iOS, Windows, and macOS."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Akuru convert to legacy FM or ISI fonts for Photoshop?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Akuru focuses on modern standard Sinhala Unicode. Modern versions of Adobe Photoshop, Illustrator, and Premiere Pro support Unicode Sinhala when you enable the Middle Eastern / South Asian text engine or World-Ready Composer."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Akuru work without an internet connection?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Singlish to Sinhala conversion, live suggestions, Hard Words, Hal & Kombu charts, and previously cached emojis work fully offline once the site or PWA has loaded once. Only online English translation queries outside the starter dictionary require internet."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I back up my saved drafts before clearing browser data?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Click the Backup grid icon in the top bar (or Backup JSON in the sidebar) to download a single .json file containing all your drafts, theme, and font size. You can restore it anytime using Merge or Replace."
+            }
+          }
+        ]
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --font-brand: 'Outfit', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+        --font-si: 'Noto Sans Sinhala', system-ui, sans-serif;
+      }
+
+      [data-theme='dark'] {
+        --bg: #17181c;
+        --surface: #1d1f26;
+        --surface-soft: #12141a;
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.14);
+        --text: #f4f5f7;
+        --text-muted: #9aa0ad;
+        --orange: #f17c4c;
+        --orange-hover: #ff8e5f;
+        --orange-text: #141519;
+        --accent-soft: rgba(241, 124, 76, 0.14);
+        --violet: #8b7cff;
+        --cyan: #4bc3e8;
+        --btn-neutral: #262933;
+        --btn-neutral-hover: #303441;
+        --shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      }
+
+      [data-theme='light'] {
+        --bg: #f4f3ee;
+        --surface: #ffffff;
+        --surface-soft: #f0eee6;
+        --border: rgba(20, 22, 28, 0.1);
+        --border-strong: rgba(20, 22, 28, 0.18);
+        --text: #171921;
+        --text-muted: #5a606f;
+        --orange: #df6333;
+        --orange-hover: #c95427;
+        --orange-text: #ffffff;
+        --accent-soft: rgba(223, 99, 51, 0.12);
+        --violet: #6253df;
+        --cyan: #0b8cb8;
+        --btn-neutral: #eceae0;
+        --btn-neutral-hover: #e1dfd3;
+        --shadow: 0 18px 48px rgba(24, 24, 30, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 12% 0%, rgba(241, 124, 76, 0.09), transparent 40%),
+          radial-gradient(circle at 88% 8%, rgba(123, 108, 246, 0.09), transparent 36%),
+          var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: var(--orange);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        background: color-mix(in srgb, var(--bg) 84%, transparent);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar-inner {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 13px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text);
+        font-family: var(--font-brand);
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        font-size: 16px;
+        text-transform: uppercase;
+      }
+      .brand:hover {
+        text-decoration: none;
+      }
+      .brand-dot {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        display: inline-grid;
+        grid-template-columns: repeat(2, 6px);
+        grid-template-rows: repeat(2, 6px);
+        gap: 3px;
+        align-content: center;
+        justify-content: center;
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+      }
+      .brand-dot i {
+        display: block;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+      }
+
+      .top-links {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .top-links a {
+        color: var(--text-muted);
+      }
+      .top-links a:hover,
+      .top-links a.active {
+        color: var(--text);
+        text-decoration: none;
+      }
+      .top-links a.active {
+        color: var(--orange);
+      }
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+        background: var(--btn-neutral);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: var(--btn-neutral-hover);
+        text-decoration: none;
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+      .btn-primary {
+        background: var(--orange);
+        border-color: transparent;
+        color: var(--orange-text);
+      }
+      .btn-primary:hover {
+        background: var(--orange-hover);
+      }
+
+      .container {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 36px 20px 64px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .hero {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 28px;
+        box-shadow: var(--shadow);
+      }
+
+      .eyebrow {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--orange);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        margin-bottom: 12px;
+      }
+
+      h1 {
+        font-family: var(--font-brand);
+        font-size: clamp(26px, 4vw, 36px);
+        line-height: 1.18;
+        margin: 0 0 10px;
+        letter-spacing: -0.02em;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 15px;
+        max-width: 68ch;
+      }
+
+      .controls {
+        margin-top: 18px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      .search-input {
+        flex: 1;
+        min-width: 220px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-soft);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 13.5px;
+        outline: none;
+        transition: border-color 0.15s ease;
+      }
+      .search-input:focus {
+        border-color: var(--orange);
+      }
+
+      .group {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 22px 24px;
+      }
+
+      .group h2 {
+        font-family: var(--font-brand);
+        font-size: 19px;
+        margin: 0 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        flex-shrink: 0;
+      }
+
+      .faq-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      details.faq-item {
+        background: var(--surface-soft);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        transition: border-color 0.15s ease;
+      }
+      details.faq-item[open] {
+        border-color: rgba(241, 124, 76, 0.45);
+      }
+      details.faq-item summary {
+        list-style: none;
+        padding: 14px 16px;
+        font-size: 14.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      details.faq-item summary::-webkit-details-marker {
+        display: none;
+      }
+      details.faq-item summary::after {
+        content: '+';
+        font-family: var(--font-mono);
+        font-size: 18px;
+        color: var(--orange);
+        flex-shrink: 0;
+        transition: transform 0.2s ease;
+      }
+      details.faq-item[open] summary::after {
+        content: '−';
+      }
+
+      .faq-body {
+        padding: 0 16px 15px;
+        font-size: 14px;
+        color: var(--text-muted);
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+      }
+      .faq-body p {
+        margin: 0;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 1px 6px;
+        border-radius: 6px;
+      }
+      .si {
+        font-family: var(--font-si);
+        color: var(--orange);
+        font-weight: 600;
+      }
+
+      .empty-state {
+        display: none;
+        text-align: center;
+        padding: 36px 20px;
+        background: var(--surface);
+        border: 1px dashed var(--border-strong);
+        border-radius: 18px;
+        color: var(--text-muted);
+        font-size: 14px;
+      }
+
+      .footer {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 20px 44px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+      .footer-links {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      @media (max-width: 720px) {
+        .top-links {
+          order: 3;
+          width: 100%;
+          justify-content: center;
+          padding-top: 4px;
+        }
+        .hero,
+        .group {
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/" class="brand" aria-label="Akuru Home">
+          <span class="brand-dot" aria-hidden="true">
+            <i style="background:#f17c4c"></i>
+            <i style="background:#7b6cf6"></i>
+            <i style="background:#4bc3e8"></i>
+            <i style="background:#4ce6a8"></i>
+          </span>
+          <span>Akuru</span>
+        </a>
+
+        <nav class="top-links" aria-label="Site pages">
+          <a href="/">Converter</a>
+          <a href="/about.html">About</a>
+          <a href="/faq.html" class="active">FAQ</a>
+          <a href="/privacy.html">Privacy</a>
+        </nav>
+
+        <div class="top-actions">
+          <button type="button" class="btn" id="themeBtn" aria-label="Toggle theme">
+            Light / Dark
+          </button>
+          <a href="/" class="btn btn-primary">Open App</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <span class="eyebrow">Help Center</span>
+        <h1>Frequently Asked Questions</h1>
+        <p>
+          Everything you need to know about typing Sinhala Unicode with Akuru — vowel shortcuts,
+          hard conjunct letters, pasting into other apps, offline installation, backups, and
+          privacy.
+        </p>
+        <div class="controls">
+          <input
+            type="search"
+            id="faqSearch"
+            class="search-input"
+            placeholder="Search questions (e.g. vowel, Photoshop, backup, offline)..."
+            aria-label="Search FAQ"
+          />
+          <button type="button" class="btn" id="expandBtn">Expand all</button>
+          <button type="button" class="btn" id="collapseBtn">Collapse all</button>
+        </div>
+      </section>
+
+      <section class="group" data-group>
+        <h2><span class="dot" style="background:var(--orange)"></span>Typing &amp; Conversion</h2>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>How do I type long vowels in Singlish mode?</summary>
+            <div class="faq-body">
+              <p>
+                Repeat the vowel letter to produce the long Sinhala sound: <code>a</code> →
+                <span class="si">අ</span>, <code>aa</code> → <span class="si">ආ</span>,
+                <code>ae</code> → <span class="si">ඇ</span>, <code>aae</code> →
+                <span class="si">ඈ</span>, <code>i</code> → <span class="si">ඉ</span>,
+                <code>ii</code> → <span class="si">ඊ</span>, <code>u</code> →
+                <span class="si">උ</span>, <code>uu</code> → <span class="si">ඌ</span>,
+                <code>e</code> → <span class="si">එ</span>, <code>ee</code> →
+                <span class="si">ඒ</span>, <code>o</code> → <span class="si">ඔ</span>, and
+                <code>oo</code> → <span class="si">ඕ</span>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Why do capital letters give different Sinhala characters?</summary>
+            <div class="faq-body">
+              <p>
+                Sinhala has dental, retroflex, and aspirated (mahaprana) consonant pairs. Akuru
+                uses capital letters so you can reach both without switching keyboards:
+                <code>n</code> → <span class="si">න</span> / <code>N</code> →
+                <span class="si">ණ</span>, <code>l</code> → <span class="si">ල</span> /
+                <code>L</code> → <span class="si">ළ</span>, <code>t</code> →
+                <span class="si">ට</span> / <code>T</code> → <span class="si">ඨ</span>,
+                <code>d</code> → <span class="si">ඩ</span> / <code>D</code> →
+                <span class="si">ඪ</span>, and <code>s / sh / Sh</code> →
+                <span class="si">ස / ශ / ෂ</span>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I type hard conjuncts like ශ්‍රී, ශ්‍රා, ක්‍ෂ, ඥ, and ළු?</summary>
+            <div class="faq-body">
+              <p>
+                Use shortcuts such as <code>shrii</code> → <span class="si">ශ්‍රී</span>,
+                <code>shraa</code> → <span class="si">ශ්‍රා</span>, <code>ksha</code> →
+                <span class="si">ක්‍ෂ</span>, <code>kshee</code> → <span class="si">ක්‍ෂේ</span>,
+                <code>gna</code> → <span class="si">ඥ</span>, <code>nya</code> →
+                <span class="si">ඤ</span>, and <code>Lu</code> → <span class="si">ළු</span>.
+                You can also tap any chip inside Akuru's <strong>Hard Words</strong> or
+                <strong>Hal &amp; Kombu</strong> tabs to copy or insert it right away.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>When should I use English mode instead of Singlish mode?</summary>
+            <div class="faq-body">
+              <p>
+                Use <strong>Singlish mode</strong> when you already know the Sinhala word and want
+                fast offline phonetic typing (e.g. <code>suba udeasanak</code> →
+                <span class="si">සුබ උදෑසනක්</span>). Switch to <strong>English mode</strong> when
+                you want to type an English word or short sentence and translate it into Sinhala
+                using Akuru's offline starter dictionary plus the online MyMemory API.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do the live word suggestions work?</summary>
+            <div class="faq-body">
+              <p>
+                As you type in Singlish mode, Akuru displays a strip of matching Sinhala word
+                suggestions right below the input box. Tap any suggestion chip — or press
+                <code>Tab</code> on a desktop keyboard — to complete the word instantly.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="group" data-group>
+        <h2><span class="dot" style="background:var(--violet)"></span>Copying, Apps &amp; Fonts</h2>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Where does Akuru's Sinhala Unicode text work?</summary>
+            <div class="faq-body">
+              <p>
+                Akuru generates standard UTF-8 Sinhala Unicode, which pastes cleanly into WhatsApp,
+                Facebook, Messenger, YouTube titles and comments, Instagram, TikTok captions, Google
+                Docs, Microsoft Word, email, and modern browsers on Android, iOS, Windows, and macOS.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does Akuru work with Photoshop, Illustrator, or Premiere Pro?</summary>
+            <div class="faq-body">
+              <p>
+                Akuru outputs standard Unicode Sinhala rather than older legacy FM/ISI ASCII fonts.
+                In modern Adobe Creative Cloud apps, enable the
+                <strong>South Asian &amp; Middle Eastern Composer</strong> (World-Ready Layout) in
+                Paragraph / Preferences settings so Sinhala Unicode vowel signs render properly.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Why do some Sinhala letters look disconnected or show boxes on an old device?</summary>
+            <div class="faq-body">
+              <p>
+                On older devices or offline computers without Sinhala fonts installed, browsers fall
+                back to system glyphs. Akuru loads <strong>Noto Sans Sinhala</strong> from Google
+                Fonts and caches it for offline use so characters display smoothly after your first
+                online visit.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="group" data-group>
+        <h2><span class="dot" style="background:var(--cyan)"></span>Offline, Backups &amp; Privacy</h2>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Can I install Akuru on my phone or computer and use it offline?</summary>
+            <div class="faq-body">
+              <p>
+                Yes. Akuru is an installable Progressive Web App (PWA). On Chrome or Edge click the
+                <strong>Install</strong> button to add it like a native app. On iPhone/iPad Safari,
+                tap <strong>Share → Add to Home Screen</strong>. Once loaded, Singlish typing,
+                saved drafts, Hard Words, Hal &amp; Kombu charts, and cached emojis all work offline.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I back up or transfer my saved drafts to another device?</summary>
+            <div class="faq-body">
+              <p>
+                Open the <strong>Backup</strong> icon in the top bar (or
+                <strong>Backup JSON</strong> in the sidebar) to download a portable
+                <code>.json</code> file containing all your drafts, theme, and font size. On your
+                new device, import that file using either <strong>Merge</strong> or
+                <strong>Replace</strong>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Are my Singlish drafts uploaded to any server?</summary>
+            <div class="faq-body">
+              <p>
+                No. Singlish conversion and saved drafts stay strictly inside your browser's
+                <code>localStorage</code>. Only English phrases outside the built-in offline
+                dictionary are sent over HTTPS to the MyMemory Translation API. Read the full
+                details on our <a href="/privacy.html">Privacy &amp; Cookies page</a>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I report a spelling bug or suggest a new feature?</summary>
+            <div class="faq-body">
+              <p>
+                Email Madhuka Premathilaka directly at
+                <a href="mailto:lonexzmadhuka@gmail.com">lonexzmadhuka@gmail.com</a> or visit the
+                <a href="/about.html#contact">About &amp; Contact page</a>. Include the Singlish
+                word you typed and the Sinhala output you expected.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <div class="empty-state" id="emptyState">
+        No matching questions found. Try another keyword or
+        <a href="mailto:lonexzmadhuka@gmail.com">email us your question</a>.
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>&copy; 2026 Akuru by Madhuka Premathilaka · Sri Lanka · Artify Entertainment</span>
+      <div class="footer-links">
+        <a href="/">Converter</a>
+        <a href="/about.html">About</a>
+        <a href="/faq.html">FAQ</a>
+        <a href="/privacy.html">Privacy &amp; Terms</a>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var metaTheme = document.getElementById('metaThemeColor');
+        function applyTheme(t) {
+          var next = t === 'light' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          if (metaTheme) metaTheme.setAttribute('content', next === 'dark' ? '#17181c' : '#f4f3ee');
+        }
+        try {
+          applyTheme(localStorage.getItem('akuru_theme_v2') || 'dark');
+        } catch (e) {
+          applyTheme('dark');
+        }
+
+        var themeBtn = document.getElementById('themeBtn');
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            applyTheme(next);
+            try {
+              localStorage.setItem('akuru_theme_v2', next);
+            } catch (e) {}
+          });
+        }
+
+        var items = Array.prototype.slice.call(document.querySelectorAll('details.faq-item'));
+        var groups = Array.prototype.slice.call(document.querySelectorAll('[data-group]'));
+        var emptyState = document.getElementById('emptyState');
+
+        document.getElementById('expandBtn').addEventListener('click', function () {
+          items.forEach(function (el) {
+            if (el.style.display !== 'none') el.open = true;
+          });
+        });
+
+        document.getElementById('collapseBtn').addEventListener('click', function () {
+          items.forEach(function (el) {
+            el.open = false;
+          });
+        });
+
+        document.getElementById('faqSearch').addEventListener('input', function (e) {
+          var q = e.target.value.trim().toLowerCase();
+          var visibleTotal = 0;
+
+          groups.forEach(function (group) {
+            var gItems = Array.prototype.slice.call(group.querySelectorAll('details.faq-item'));
+            var gVisible = 0;
+            gItems.forEach(function (item) {
+              var match = !q || item.textContent.toLowerCase().indexOf(q) !== -1;
+              item.style.display = match ? '' : 'none';
+              if (match) {
+                gVisible++;
+                visibleTotal++;
+                if (q) item.open = true;
+              }
+            });
+            group.style.display = gVisible > 0 ? '' : 'none';
+          });
+
+          emptyState.style.display = visibleTotal === 0 ? 'block' : 'none';
+        });
+      })();
+    </script>
+  </body>
+</html>

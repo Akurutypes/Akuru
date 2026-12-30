@@ -193,13 +193,23 @@ export const AboutGuideSection: React.FC<AboutGuideSectionProps> = ({ onOpenPriv
       {/* FAQ + Creator / Contact Split */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-4">
         {/* FAQ Accordion */}
-        <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--shadow-card)]">
-          <span className="text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[var(--orange)]">
-            FAQ
-          </span>
-          <h2 className="font-brand text-[19px] sm:text-[21px] font-bold text-[var(--text)] mt-1 mb-4">
-            Frequently Asked Questions
-          </h2>
+        <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--shadow-card)] flex flex-col">
+          <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
+            <div>
+              <span className="text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[var(--orange)]">
+                FAQ
+              </span>
+              <h2 className="font-brand text-[19px] sm:text-[21px] font-bold text-[var(--text)] mt-1">
+                Frequently Asked Questions
+              </h2>
+            </div>
+            <a
+              href="/faq.html"
+              className="text-[12.5px] font-semibold text-[var(--orange)] hover:underline whitespace-nowrap pt-1"
+            >
+              See all 12 guides &rarr;
+            </a>
+          </div>
 
           <div className="flex flex-col gap-2.5">
             {FAQ_ITEMS.map((item, idx) => {
@@ -274,29 +284,38 @@ export const AboutGuideSection: React.FC<AboutGuideSectionProps> = ({ onOpenPriv
 
           <div className="flex flex-col gap-2.5 pt-3 border-t border-[var(--border)]">
             <a
-              href="mailto:lonexzmadhuka@gmail.com"
+              href="https://mail.google.com/mail/?view=cm&fs=1&to=lonexzmadhuka%40gmail.com&su=Akuru%20Feedback%20%2F%20Inquiry"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open Gmail to email Madhuka Premathilaka"
               className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold bg-[var(--orange)] text-[var(--orange-text)] hover:bg-[var(--orange-hover)] transition-all active:scale-95"
             >
               <Mail className="w-4 h-4 shrink-0" />
               <span className="truncate">lonexzmadhuka@gmail.com</span>
             </a>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <a
+                href="/about.html"
+                className="flex-1 inline-flex items-center justify-center rounded-full px-3 py-2 text-[12px] font-semibold border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] hover:text-[var(--orange)] hover:border-[var(--orange)] transition-colors whitespace-nowrap"
+              >
+                About &amp; Contact
+              </a>
               <button
                 type="button"
                 onClick={onOpenPrivacyModal}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors whitespace-nowrap"
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Legal summary</span>
+                <span>Legal</span>
               </button>
               <a
                 href="/privacy.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center rounded-full px-3 py-2 text-[12px] font-semibold border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--orange)] hover:border-[var(--orange)] transition-colors"
+                className="inline-flex items-center justify-center rounded-full px-3 py-2 text-[12px] font-semibold border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--orange)] hover:border-[var(--orange)] transition-colors whitespace-nowrap"
               >
-                Full Privacy Page
+                Privacy
               </a>
             </div>
           </div>
