@@ -37,7 +37,11 @@ export const LEGAL_DOCS: LegalDoc[] = [
         body: 'When online, Akuru fetches the Unicode emoji list from jsDelivr CDN (unicode-emoji-json) and caches it locally on your device for offline use. Google Fonts may be loaded and cached to display Sinhala script clearly.',
       },
       {
-        heading: '5. Your Controls & Deletion',
+        heading: '5. Analytics & Tag Management',
+        body: 'Akuru loads Google Tag Manager (GTM-KCCVDCZ2) to manage site measurement and verify traffic. It does not receive the Sinhala text you type in the converter.',
+      },
+      {
+        heading: '6. Your Controls & Deletion',
         body: 'You can export all drafts to UTF-8 .txt, back up or restore your data as .json, or erase every saved conversation at any time using "Clear all" in the sidebar or by clearing your browser site data.',
       },
     ],
@@ -57,12 +61,12 @@ export const LEGAL_DOCS: LegalDoc[] = [
         body: 'As an installable Progressive Web App (PWA), Akuru caches application files, Sinhala fonts, and emoji data in browser Cache Storage so the converter works smoothly offline and launches quickly.',
       },
       {
-        heading: '3. No Advertising Trackers',
-        body: 'Akuru does not run third-party ad networks, cross-site behavioral tracking cookies, or fingerprinting scripts.',
+        heading: '3. Tag Management & Cookies',
+        body: 'Akuru includes Google Tag Manager (GTM-KCCVDCZ2). Any tags configured there may use standard measurement cookies. Akuru does not run intrusive fingerprinting or sell user data.',
       },
       {
         heading: '4. Managing Preferences',
-        body: 'You can accept all storage features (including offline emoji caching) or keep essential storage only. You can revisit this panel at any time from the footer legal links.',
+        body: 'You can accept all storage features (including offline emoji caching) or keep essential storage only. You can revisit this panel or view the full policy page at any time.',
       },
     ],
   },

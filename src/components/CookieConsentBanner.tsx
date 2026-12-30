@@ -34,8 +34,8 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
               Privacy &amp; Cookies Notice
             </p>
             <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed">
-              Akuru uses local storage and offline caching to save your drafts, theme, and emojis
-              on your device — zero ad trackers. Read our{' '}
+              Akuru uses local storage, offline caching, and basic site measurement to save your
+              drafts, theme, and emojis on your device. View our{' '}
               <button
                 type="button"
                 onClick={() => onOpenLegal('privacy')}
@@ -49,17 +49,25 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
                 onClick={() => onOpenLegal('cookies')}
                 className="text-[var(--orange)] hover:underline font-medium cursor-pointer"
               >
-                Cookie Policy
-              </button>{' '}
-              and{' '}
+                Cookies
+              </button>
+              , and{' '}
               <button
                 type="button"
                 onClick={() => onOpenLegal('terms')}
                 className="text-[var(--orange)] hover:underline font-medium cursor-pointer"
               >
                 Terms
-              </button>
-              .
+              </button>{' '}
+              — or{' '}
+              <a
+                href="/privacy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--orange)] hover:underline font-semibold whitespace-nowrap"
+              >
+                Read more &rarr;
+              </a>
             </p>
           </div>
         </div>

@@ -854,6 +854,15 @@ export default function App() {
               >
                 Credits
               </button>
+              <span aria-hidden="true">·</span>
+              <a
+                href="/privacy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[var(--orange)] transition-colors"
+              >
+                Full Policy Page
+              </a>
             </div>
           </div>
         </footer>

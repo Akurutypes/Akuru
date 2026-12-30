@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ShieldCheck, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, ShieldCheck, X } from 'lucide-react';
 import { formatLegalDocAsText, LEGAL_DOCS, type LegalTab } from '../data/legalContent';
 import { copyToClipboard, spawnRipple } from '../utils/storage';
 
@@ -136,17 +136,29 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
         {/* Footer actions */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <button
-            type="button"
-            onPointerDown={spawnRipple}
-            onClick={handleCopyDoc}
-            className={`akuru-ripple-host inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold border border-[var(--border)] bg-[var(--btn-neutral)] text-[var(--text)] cursor-pointer transition-all hover:bg-[var(--btn-neutral-hover)] active:scale-95 whitespace-nowrap ${
-              copied ? 'akuru-btn-done border-transparent' : ''
-            }`}
-          >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied text' : 'Copy text'}</span>
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onPointerDown={spawnRipple}
+              onClick={handleCopyDoc}
+              className={`akuru-ripple-host inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold border border-[var(--border)] bg-[var(--btn-neutral)] text-[var(--text)] cursor-pointer transition-all hover:bg-[var(--btn-neutral-hover)] active:scale-95 whitespace-nowrap ${
+                copied ? 'akuru-btn-done border-transparent' : ''
+              }`}
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied text' : 'Copy text'}</span>
+            </button>
+
+            <a
+              href={`/privacy.html#${activeTab}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--orange)] hover:border-[var(--orange)] transition-all whitespace-nowrap"
+            >
+              <span>Full page</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
 
           <button
             type="button"
