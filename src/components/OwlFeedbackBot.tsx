@@ -39,8 +39,8 @@ interface OwlFeedbackBotProps {
 }
 
 const STORAGE_KEY = 'akuru_owl_feedback_v1';
-const OWNER_EMAIL = 'lonexzmadhuka@gmail.com';
-const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${OWNER_EMAIL}`;
+const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+const WEB3FORMS_ACCESS_KEY = 'f0c83ffb-47a3-4021-9dda-1a79c7a1351d';
 
 const KIND_META: Record<FeedbackKind, { label: string; emoji: string; prompt: string }> = {
   rate: {
@@ -98,7 +98,6 @@ function formatEntryPlainText(entry: SavedFeedbackEntry): string {
 
 interface SendResult {
   ok: boolean;
-  needsActivation?: boolean;
   reason?: string;
 }
 
@@ -111,50 +110,40 @@ async function sendEntryToOwnerEmail(entry: SavedFeedbackEntry): Promise<SendRes
     ? `Akuru Owl ${kindLabel} (${entry.rating}/5 stars)`
     : `Akuru Owl ${kindLabel}`;
 
-  // Use URLSearchParams (simple CORS request, avoids OPTIONS preflight blocks)
-  const form = new URLSearchParams();
-  form.append('_subject', subject);
-  form.append('_template', 'table');
-  form.append('_captcha', 'false');
-  form.append('category', kindLabel);
-  form.append('rating', entry.rating ? `${entry.rating} / 5 stars` : 'N/A');
-  form.append('message', entry.text || '(Rating submitted without extra comment)');
-  form.append('date', entry.createdAt);
-  form.append('source', 'Akuru Owl (www.yachakaya.site)');
-
   try {
-    const res = await fetch(FORMSUBMIT_ENDPOINT, {
+    const res = await fetch(WEB3FORMS_ENDPOINT, {
       method: 'POST',
       headers: {
+        'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: form,
+      body: JSON.stringify({
+        access_key: WEB3FORMS_ACCESS_KEY,
+        subject,
+        from_name: 'Akuru Owl',
+        name: 'Akuru Visitor',
+        category: kindLabel,
+        rating: entry.rating ? `${entry.rating} / 5 stars` : 'Not rated',
+        message: entry.text || '(Star rating submitted without extra comment)',
+        date: entry.createdAt,
+        source: 'www.yachakaya.site',
+        botcheck: '',
+      }),
     });
     const data = await res.json().catch(() => null);
-    const serverMsg = typeof data?.message === 'string' ? data.message : '';
-    const isSuccess =
-      res.ok && (data ? String(data.success).toLowerCase() !== 'false' : true);
-
-    if (isSuccess) {
+    if (res.ok && data?.success === true) {
       return { ok: true };
     }
-
-    if (/activat/i.test(serverMsg)) {
-      return {
-        ok: false,
-        needsActivation: true,
-        reason: serverMsg,
-      };
-    }
-
     return {
       ok: false,
-      reason: serverMsg || `Mail server returned status ${res.status}.`,
+      reason:
+        (typeof data?.message === 'string' && data.message) ||
+        `Mail server returned status ${res.status}.`,
     };
   } catch {
     return {
       ok: false,
-      reason: 'Blocked by network/browser preview or offline.',
+      reason: 'Could not reach the mail service right now.',
     };
   }
 }
@@ -485,18 +474,11 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
             : 'Hoot hoot! Sent straight to Madhuka’s inbox. Anything else to share?',
       });
       onNotify('Sent to Madhuka ✓');
-    } else if (result.needsActivation) {
-      triggerOwlReaction('Check Email! 📧', 1400);
-      appendMessage({
-        from: 'owl',
-        text: `FormSubmit just sent a one-time "Activate Form" email to ${OWNER_EMAIL}. Open it (check Spam too) and click Activate once — then every note delivers automatically! Saved this note locally.`,
-      });
-      onNotify('Activate Form email sent to inbox');
     } else {
       triggerOwlReaction('Saved! 📌', 1100);
       appendMessage({
         from: 'owl',
-        text: `${result.reason || "Couldn't reach the mail service right now."} I saved your note locally — tap Retry anytime in your saved notes (or test on www.yachakaya.site).`,
+        text: `${result.reason || "Couldn't reach the mail service right now."} I saved your note locally — tap Retry anytime in your saved notes!`,
       });
       onNotify('Saved locally (retry later)');
     }
@@ -522,8 +504,6 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
       });
       triggerOwlReaction('Sent! 💌', 1300);
       onNotify('Sent to Madhuka ✓');
-    } else if (result.needsActivation) {
-      onNotify('Check inbox/spam for Activate Form link');
     } else {
       onNotify(result.reason || 'Still unable to send — try again later');
     }
