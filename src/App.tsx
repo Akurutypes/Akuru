@@ -828,6 +828,13 @@ export default function App() {
             </span>
             <div className="flex items-center gap-3 flex-wrap justify-center">
               <a
+                href="/guide.html"
+                className="hover:text-[var(--orange)] transition-colors"
+              >
+                Typing Chart
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
                 href="/about.html"
                 className="hover:text-[var(--orange)] transition-colors"
               >
