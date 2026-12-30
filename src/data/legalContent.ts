@@ -41,8 +41,16 @@ export const LEGAL_DOCS: LegalDoc[] = [
         body: 'Akuru loads Google Tag Manager (GTM-KCCVDCZ2) to manage site measurement and verify traffic. It does not receive the Sinhala text you type in the converter.',
       },
       {
-        heading: '6. Your Controls & Deletion',
+        heading: '6. Advertising & Google AdSense',
+        body: 'Third-party vendors, including Google, use cookies to serve ads based on a user’s prior visits to www.yachakaya.site or other websites. Google’s use of advertising cookies enables Google and its partners to serve ads based on your visits to this site and/or other sites. You may opt out of personalized ads via Google Ads Settings (adssettings.google.com) or www.aboutads.info/choices/.',
+      },
+      {
+        heading: '7. Your Controls & Deletion',
         body: 'You can export all drafts to UTF-8 .txt, back up or restore your data as .json, or erase every saved conversation at any time using "Clear all" in the sidebar or by clearing your browser site data.',
+      },
+      {
+        heading: '8. Contact Us',
+        body: 'For privacy questions or support regarding Akuru, contact lonexzmadhuka@gmail.com or visit www.yachakaya.site.',
       },
     ],
   },
@@ -61,8 +69,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         body: 'As an installable Progressive Web App (PWA), Akuru caches application files, Sinhala fonts, and emoji data in browser Cache Storage so the converter works smoothly offline and launches quickly.',
       },
       {
-        heading: '3. Tag Management & Cookies',
-        body: 'Akuru includes Google Tag Manager (GTM-KCCVDCZ2). Any tags configured there may use standard measurement cookies. Akuru does not run intrusive fingerprinting or sell user data.',
+        heading: '3. Advertising & Third-Party Cookies',
+        body: 'Akuru includes Google Tag Manager (GTM-KCCVDCZ2) and may display ads via Google AdSense. Third-party vendors, including Google, may use cookies or web beacons to serve ads based on prior visits to this site or other sites. You can opt out of personalized ads at adssettings.google.com or www.aboutads.info/choices/.',
       },
       {
         heading: '4. Managing Preferences',

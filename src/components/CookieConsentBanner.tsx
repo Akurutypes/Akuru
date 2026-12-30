@@ -34,8 +34,8 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
               Privacy &amp; Cookies Notice
             </p>
             <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed">
-              Akuru uses local storage, offline caching, and basic site measurement to save your
-              drafts, theme, and emojis on your device. View our{' '}
+              Akuru uses local storage, offline caching, site measurement, and third-party
+              advertising cookies (such as Google) to run the app and support free access. View our{' '}
               <button
                 type="button"
                 onClick={() => onOpenLegal('privacy')}
