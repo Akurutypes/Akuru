@@ -1,0 +1,123 @@
+export type LegalTab = 'privacy' | 'cookies' | 'terms' | 'credits';
+
+export interface LegalSection {
+  heading: string;
+  body: string;
+}
+
+export interface LegalDoc {
+  id: LegalTab;
+  label: string;
+  title: string;
+  updated: string;
+  sections: LegalSection[];
+}
+
+export const LEGAL_DOCS: LegalDoc[] = [
+  {
+    id: 'privacy',
+    label: 'Privacy Policy',
+    title: 'Privacy Policy — Akuru',
+    updated: 'Last updated: December 2026',
+    sections: [
+      {
+        heading: '1. Local-First Data Storage',
+        body: 'Akuru stores your saved drafts, font size, theme preference, emoji skin tone, recent emojis, and consent choice locally inside your browser using localStorage. We do not operate a user account server or upload your saved drafts.',
+      },
+      {
+        heading: '2. Singlish Transliteration (Offline)',
+        body: 'Converting Singlish to Sinhala Unicode happens 100% locally on your device. Text typed in Singlish mode is never transmitted to any external server.',
+      },
+      {
+        heading: '3. Online English Translation (Optional)',
+        body: 'When you switch to English mode and type phrases not covered by the built-in offline dictionary, Akuru sends that query over HTTPS to the public MyMemory Translation API (api.mymemory.translated.net) to return a Sinhala translation. Please avoid entering sensitive passwords, banking details, or private personal identifiers in English mode.',
+      },
+      {
+        heading: '4. Emoji & Font Assets',
+        body: 'When online, Akuru fetches the Unicode emoji list from jsDelivr CDN (unicode-emoji-json) and caches it locally on your device for offline use. Google Fonts may be loaded and cached to display Sinhala script clearly.',
+      },
+      {
+        heading: '5. Your Controls & Deletion',
+        body: 'You can export all drafts to UTF-8 .txt, back up or restore your data as .json, or erase every saved conversation at any time using "Clear all" in the sidebar or by clearing your browser site data.',
+      },
+    ],
+  },
+  {
+    id: 'cookies',
+    label: 'Cookies & Storage',
+    title: 'Cookie & Local Storage Policy',
+    updated: 'Last updated: December 2026',
+    sections: [
+      {
+        heading: '1. Essential Local Storage',
+        body: 'Akuru uses browser localStorage (similar to essential cookies) to remember your saved drafts, theme choice (dark/light), Sinhala output font size, sidebar state, and cookie preference. These are required for core app features to persist between visits.',
+      },
+      {
+        heading: '2. Offline Caching (Service Worker)',
+        body: 'As an installable Progressive Web App (PWA), Akuru caches application files, Sinhala fonts, and emoji data in browser Cache Storage so the converter works smoothly offline and launches quickly.',
+      },
+      {
+        heading: '3. No Advertising Trackers',
+        body: 'Akuru does not run third-party ad networks, cross-site behavioral tracking cookies, or fingerprinting scripts.',
+      },
+      {
+        heading: '4. Managing Preferences',
+        body: 'You can accept all storage features (including offline emoji caching) or keep essential storage only. You can revisit this panel at any time from the footer legal links.',
+      },
+    ],
+  },
+  {
+    id: 'terms',
+    label: 'Terms of Use',
+    title: 'Terms of Use',
+    updated: 'Last updated: December 2026',
+    sections: [
+      {
+        heading: '1. Free Utility License',
+        body: 'Akuru is provided as a free Singlish & English to Sinhala Unicode converter for personal, educational, and everyday publishing use.',
+      },
+      {
+        heading: '2. Translation Accuracy',
+        body: 'Automated transliteration and machine translation may occasionally produce spelling variations or phrasing errors. Always review important legal, medical, academic, or official Sinhala text before publishing.',
+      },
+      {
+        heading: '3. Availability & External Services',
+        body: 'Online English translation depends on third-party API availability and rate limits (MyMemory). Offline Singlish conversion remains available independently without an internet connection.',
+      },
+      {
+        heading: '4. Backups & Responsibility',
+        body: 'Because drafts are saved locally in your browser or device storage, clearing browser storage or uninstalling the app may remove unsaved drafts. We recommend using Backup / Restore JSON for important collections.',
+      },
+    ],
+  },
+  {
+    id: 'credits',
+    label: 'Credits',
+    title: 'Open Source & Credits',
+    updated: 'Akuru · Artify Entertainment',
+    sections: [
+      {
+        heading: '1. Creator',
+        body: 'Akuru — Simple Singlish & English to Sinhala Unicode converter by Artify Entertainment.',
+      },
+      {
+        heading: '2. Typography & Emoji Data',
+        body: 'Sinhala rendering powered by Noto Sans Sinhala and system Sinhala fonts. Emoji dataset metadata provided by unicode-emoji-json via jsDelivr.',
+      },
+      {
+        heading: '3. Icons & UI Framework',
+        body: 'Built with React, Vite, Tailwind CSS, and Lucide icons. Offline support powered by vite-plugin-pwa and Workbox.',
+      },
+    ],
+  },
+];
+
+export function formatLegalDocAsText(doc: LegalDoc): string {
+  const lines = [doc.title, doc.updated, ''];
+  for (const s of doc.sections) {
+    lines.push(s.heading);
+    lines.push(s.body);
+    lines.push('');
+  }
+  return lines.join('\n').trim();
+}

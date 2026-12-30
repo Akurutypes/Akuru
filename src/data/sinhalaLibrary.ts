@@ -1,0 +1,147 @@
+import type { EmojiGroupMap, HalKombuGroup, SkinToneOption } from '../types';
+
+export const HARD_DATA: Record<'letters' | 'words' | 'phrases', [string, string][]> = {
+  letters: [
+    ['ක්‍ෂ', 'ksha'], ['ක්‍ෂ්', 'ksh'], ['ක්‍ෂෙ', 'kshe'], ['ක්‍ෂේ', 'kshee'], ['ක්‍ෂෝ', 'kshoo'],
+    ['ශ්‍රී', 'shrii'], ['ඥ', 'gna'], ['ඥ්', 'gn'], ['ඥේ', 'gnee'], ['ඤ', 'nya'],
+    ['ඤ්', 'ny'], ['ඤේ', 'nyee'], ['ළු', 'Lu'], ['ඟ', 'nnga'], ['ඳ', 'nnda'],
+    ['ඬ', 'nnDa'], ['ඹ', 'mmba'], ['ඦ', 'nnja'], ['ඞ', 'X'], ['ඛ', 'kh'],
+    ['ඝ', 'gh'], ['ඡ', 'chh'], ['ඣ', 'jh'], ['ඨ', 'T'], ['ඪ', 'D'],
+    ['ථ', 'Th'], ['ධ', 'Dh'], ['ඵ', 'ph'], ['භ', 'bh'], ['ෂ', 'Sh'],
+    ['ණ', 'N'], ['ළ', 'L'], ['ඍ', 'R'], ['ඎ', 'RR'], ['ඖ', 'au'],
+    ['ඓ', 'ai'], ['ද්‍ය', 'dya'], ['ත්‍ර', 'thra'], ['ප්‍ර', 'pra'], ['ක්‍ර', 'kra'],
+    ['ශ්‍ර', 'shra'], ['ව්‍ය', 'vya'], ['බ්‍ර', 'bra'], ['ර්ය', 'rya'], ['ර්යේ', 'ryee'],
+  ],
+  words: [
+    ['ශ්‍රී ලංකාව', 'sri lankawa'], ['ක්‍ෂේත්‍රය', 'field'], ['අධ්‍යක්‍ෂ', 'director'],
+    ['පරීක්‍ෂණය', 'test / exam'], ['සාක්‍ෂ්‍ය', 'evidence'], ['විශේෂඥ', 'specialist'],
+    ['ශ්‍රේෂ්ඨ', 'great'], ['විශ්වවිද්‍යාලය', 'university'], ['සංස්කෘතිය', 'culture'],
+    ['විද්‍යාව', 'science'], ['ඥානය', 'knowledge'], ['ප්‍රඥාව', 'wisdom'],
+    ['ශිෂ්‍යයා', 'student'], ['මහාචාර්ය', 'professor'], ['කෘෂිකර්මය', 'agriculture'],
+    ['සෞඛ්‍යය', 'health'], ['ඖෂධ', 'medicine'], ['ව්‍යාපාරය', 'business'],
+    ['ප්‍රාථමික', 'primary'], ['ත්‍රිපිටකය', 'thripitaka'], ['බ්‍රහ්ම', 'brahma'],
+    ['උද්යෝගය', 'enthusiasm'], ['ශ්‍රව්‍ය', 'audio'], ['දෘශ්‍ය', 'visual'],
+    ['අධ්‍යාපනය', 'education'], ['සාහිත්‍යය', 'literature'], ['පරිසරය', 'environment'],
+    ['තාක්‍ෂණය', 'technology'], ['නිර්මාණය', 'creation'], ['ආශීර්වාදය', 'blessing'],
+    ['සම්ප්‍රදාය', 'tradition'], ['වැඩසටහන', 'program'], ['වගකීම', 'responsibility'],
+    ['හඳුනාගැනීම', 'recognition'], ['ප්‍රේමය', 'love / prema'], ['රාජ්‍ය', 'state'],
+    ['දේශපාලනය', 'politics'], ['බුද්ධිය', 'wisdom'],
+  ],
+  phrases: [
+    ['ආයුබෝවන්!', 'ayubowan'], ['සුබ උදෑසනක්!', 'good morning'], ['සුබ රාත්‍රියක්!', 'good night'],
+    ['සුබ උපන්දිනයක්!', 'happy birthday'], ['බොහෝම ස්තුතියි!', 'thank you'],
+    ['කොහොමද ඔයාට?', 'how are you'], ['මම හොඳින් ඉන්නවා', 'i am fine'],
+    ['සමාවෙන්න', 'sorry'], ['සුබ පැතුම්!', 'congrats'], ['තෙරුවන් සරණයි!', 'blessing'],
+    ['ජය වේවා!', 'victory'], ['මම ඔයාට ආදරෙයි', 'love'],
+    ['හමුවෙමු!', 'see you'], ['සුබ නව වසරක් වේවා!', 'new year'],
+  ],
+};
+
+export const HAL_KOMBU_GROUPS: HalKombuGroup[] = [
+  { title: 'ක්‍ෂ (ksha)', hint: 'ksh hal kombu', items: [['ක්‍ෂ', 'base'], ['ක්‍ෂ්', 'hal'], ['ක්‍ෂෙ', 'e'], ['ක්‍ෂේ', 'ේ'], ['ක්‍ෂො', 'o'], ['ක්‍ෂෝ', 'ෝ']] },
+  { title: 'ඥ (gna)', hint: 'gn hal kombu', items: [['ඥ', 'base'], ['ඥ්', 'hal'], ['ඥේ', 'ේ']] },
+  { title: 'ඤ (nya)', hint: 'ny hal kombu', items: [['ඤ', 'base'], ['ඤ්', 'hal'], ['ඤේ', 'ේ']] },
+  { title: 'ත්‍ර (thra)', hint: 'thr hal kombu', items: [['ත්‍ර', 'base'], ['ත්‍ර්', 'hal'], ['ත්‍රේ', 'ේ']] },
+  { title: 'ප්‍ර (pra)', hint: 'pr hal kombu', items: [['ප්‍ර', 'base'], ['ප්‍ර්', 'hal'], ['ප්‍රේ', 'ේ']] },
+  { title: 'ක්‍ර (kra)', hint: 'kr hal kombu', items: [['ක්‍ර', 'base'], ['ක්‍ර්', 'hal'], ['ක්‍රේ', 'ේ']] },
+  { title: 'ශ්‍ර (shra)', hint: 'shr hal kombu', items: [['ශ්‍ර', 'base'], ['ශ්‍ර්', 'hal'], ['ශ්‍රේ', 'ේ'], ['ශ්‍රී', 'ී']] },
+  { title: 'ග්‍ර (gra)', hint: 'gr hal kombu', items: [['ග්‍ර', 'base'], ['ග්‍ර්', 'hal'], ['ග්‍රේ', 'ේ']] },
+  { title: 'බ්‍ර (bra)', hint: 'br hal kombu', items: [['බ්‍ර', 'base'], ['බ්‍ර්', 'hal'], ['බ්‍රේ', 'ේ']] },
+  { title: 'ද්‍ර (dhra)', hint: 'dhr hal kombu', items: [['ද්‍ර', 'base'], ['ද්‍ර්', 'hal'], ['ද්‍රේ', 'ේ']] },
+  { title: 'ස්‍ර (sra)', hint: 'sr hal kombu', items: [['ස්‍ර', 'base'], ['ස්‍ර්', 'hal'], ['ස්‍රේ', 'ේ']] },
+  { title: 'ද්‍ය (dhya)', hint: 'dhy hal kombu', items: [['ද්‍ය', 'base'], ['ද්‍ය්', 'hal'], ['ද්‍යේ', 'ේ']] },
+  { title: 'න්‍ය (nya conj)', hint: 'ny conj hal kombu', items: [['න්‍ය', 'base'], ['න්‍ය්', 'hal'], ['න්‍යේ', 'ේ']] },
+  { title: 'ව්‍ය (vya)', hint: 'vy hal kombu', items: [['ව්‍ය', 'base'], ['ව්‍ය්', 'hal'], ['ව්‍යේ', 'ේ']] },
+  { title: 'ත්‍ය (thya)', hint: 'thy hal kombu', items: [['ත්‍ය', 'base'], ['ත්‍ය්', 'hal'], ['ත්‍යේ', 'ේ']] },
+  { title: 'ධ්‍ය (dhya mahaprana)', hint: 'dhy hal kombu', items: [['ධ්‍ය', 'base'], ['ධ්‍ය්', 'hal'], ['ධ්‍යේ', 'ේ']] },
+  { title: 'ශ්‍ය (shya)', hint: 'shy hal kombu', items: [['ශ්‍ය', 'base'], ['ශ්‍ය්', 'hal'], ['ශ්‍යේ', 'ේ']] },
+  { title: 'ෂ්‍ය (Shya)', hint: 'Shy hal kombu', items: [['ෂ්‍ය', 'base'], ['ෂ්‍ය්', 'hal'], ['ෂ්‍යේ', 'ේ']] },
+  { title: 'භ්‍ය / ක්‍ය / ග්‍ය', hint: 'bh k g yansaya', items: [['භ්‍ය', 'bhya'], ['භ්‍යේ', 'ේ'], ['ක්‍ය', 'kya'], ['ක්‍යේ', 'ේ'], ['ග්‍ය', 'gya'], ['ග්‍යේ', 'ේ']] },
+  { title: 'ර්ය (repaya)', hint: 'rya hal kombu', items: [['ර්', 'hal'], ['ර්ය', 'base'], ['ර්යේ', 'ේ']] },
+  { title: 'ඟ (nnga)', hint: 'sanyaka g hal kombu', items: [['ඟ', 'base'], ['ඟ්', 'hal'], ['ඟේ', 'ේ']] },
+  { title: 'ඳ (nnda)', hint: 'sanyaka dh hal kombu', items: [['ඳ', 'base'], ['ඳ්', 'hal'], ['ඳේ', 'ේ']] },
+  { title: 'ඬ (nnDa)', hint: 'sanyaka d hal kombu', items: [['ඬ', 'base'], ['ඬ්', 'hal'], ['ඬේ', 'ේ']] },
+  { title: 'ඹ (mmba)', hint: 'sanyaka b hal kombu', items: [['ඹ', 'base'], ['ඹ්', 'hal'], ['ඹේ', 'ේ']] },
+  { title: 'ඦ (nnja)', hint: 'sanyaka j hal kombu', items: [['ඦ', 'base'], ['ඦ්', 'hal'], ['ඦේ', 'ේ']] },
+  { title: 'ෂ (Sha)', hint: 'murdhaja sha hal kombu', items: [['ෂ', 'base'], ['ෂ්', 'hal'], ['ෂේ', 'ේ']] },
+  { title: 'ශ (sha)', hint: 'thaluja sha hal kombu', items: [['ශ', 'base'], ['ශ්', 'hal'], ['ශේ', 'ේ']] },
+  { title: 'ණ (Na)', hint: 'murdhaja na hal kombu', items: [['ණ', 'base'], ['ණ්', 'hal'], ['ණේ', 'ේ']] },
+  { title: 'ළ (La)', hint: 'murdhaja la hal kombu', items: [['ළ', 'base'], ['ළ්', 'hal'], ['ළේ', 'ේ'], ['ළු', 'ු']] },
+  { title: 'ධ (Dha)', hint: 'mahaprana dh hal kombu', items: [['ධ', 'base'], ['ධ්', 'hal'], ['ධේ', 'ේ']] },
+  { title: 'ථ (Tha)', hint: 'mahaprana th hal kombu', items: [['ථ', 'base'], ['ථ්', 'hal'], ['ථේ', 'ේ']] },
+  { title: 'භ (Bha)', hint: 'mahaprana bh hal kombu', items: [['භ', 'base'], ['භ්', 'hal'], ['භේ', 'ේ']] },
+  { title: 'ඝ (Gha)', hint: 'mahaprana gh hal kombu', items: [['ඝ', 'base'], ['ඝ්', 'hal'], ['ඝේ', 'ේ']] },
+  { title: 'ඛ (Kha)', hint: 'mahaprana kh hal kombu', items: [['ඛ', 'base'], ['ඛ්', 'hal'], ['ඛේ', 'ේ']] },
+  { title: 'ඨ (Ta)', hint: 'mahaprana t hal kombu', items: [['ඨ', 'base'], ['ඨ්', 'hal'], ['ඨේ', 'ේ']] },
+  { title: 'ඪ (Da)', hint: 'mahaprana d hal kombu', items: [['ඪ', 'base'], ['ඪ්', 'hal'], ['ඪේ', 'ේ']] },
+  { title: 'ඡ (Chha)', hint: 'mahaprana ch hal kombu', items: [['ඡ', 'base'], ['ඡ්', 'hal'], ['ඡේ', 'ේ']] },
+  { title: 'ඵ (Pha)', hint: 'mahaprana ph hal kombu', items: [['ඵ', 'base'], ['ඵ්', 'hal'], ['ඵේ', 'ේ']] },
+  { title: 'ඣ (Jha)', hint: 'mahaprana j hal kombu', items: [['ඣ', 'base'], ['ඣ්', 'hal'], ['ඣේ', 'ේ']] },
+  { title: 'ඞ (X)', hint: 'nasal ng hal kombu', items: [['ඞ', 'base'], ['ඞ්', 'hal'], ['ඞේ', 'ේ']] },
+];
+
+export const GUIDE_ITEMS: [string, string][] = [
+  ['a / aa', 'අ / ආ'], ['ae / aae', 'ඇ / ඈ'], ['i / ii', 'ඉ / ඊ'], ['u / uu', 'උ / ඌ'],
+  ['e / ee', 'එ / ඒ'], ['o / oo', 'ඔ / ඕ'], ['ai / au', 'ඓ / ඖ'], ['M / ng', 'ං'],
+  ['k / kh', 'ක / ඛ'], ['g / gh', 'ග / ඝ'], ['ch / j', 'ච / ජ'], ['th / dh', 'ත / ද'],
+  ['Th / Dh', 'ථ / ධ'], ['t / d', 'ට / ඩ'], ['T / D', 'ඨ / ඪ'], ['n / N', 'න / ණ'],
+  ['l / L', 'ල / ළ'], ['p / ph', 'ප / ඵ'], ['b / bh', 'බ / භ'], ['s / sh / Sh', 'ස / ශ / ෂ'],
+  ['gn / ny', 'ඥ / ඤ'], ['nng / nnd', 'ඟ / ඳ'], ['nnD / mmb', 'ඬ / ඹ'], ['kshee', 'ක්‍ෂේ'],
+];
+
+export const EMOJI_DATA_URL =
+  'https://cdn.jsdelivr.net/npm/unicode-emoji-json@0.9.0/data-by-group.json';
+
+export const CAT_ICONS: Record<string, string> = {
+  Recents: '🕒',
+  'Smileys & Emotion': '😀',
+  'People & Body': '👋',
+  'Animals & Nature': '🐘',
+  'Food & Drink': '🍛',
+  'Travel & Places': '✈️',
+  Activities: '🏏',
+  Objects: '💡',
+  Symbols: '❤️',
+  Flags: '🇱🇰',
+};
+
+export const SKIN_TONES: SkinToneOption[] = [
+  { label: 'Default', mod: '', dot: '#ffcf4d' },
+  { label: 'Light', mod: '\u{1F3FB}', dot: '#f7d7c4' },
+  { label: 'Medium-Light', mod: '\u{1F3FC}', dot: '#d8b094' },
+  { label: 'Medium', mod: '\u{1F3FD}', dot: '#bb8e67' },
+  { label: 'Medium-Dark', mod: '\u{1F3FE}', dot: '#8d5b3e' },
+  { label: 'Dark', mod: '\u{1F3FF}', dot: '#5c3b28' },
+];
+
+export const FALLBACK_EMOJIS: EmojiGroupMap = {
+  'Smileys & Emotion': [
+    { emoji: '😀', name: 'grinning face' },
+    { emoji: '😂', name: 'joy laugh' },
+    { emoji: '🥰', name: 'smiling hearts' },
+    { emoji: '😍', name: 'heart eyes' },
+    { emoji: '😊', name: 'smile' },
+    { emoji: '😎', name: 'cool' },
+    { emoji: '🤔', name: 'thinking' },
+    { emoji: '😭', name: 'crying' },
+    { emoji: '🥳', name: 'party' },
+    { emoji: '❤️', name: 'red heart' },
+    { emoji: '🔥', name: 'fire' },
+    { emoji: '✨', name: 'sparkles' },
+  ],
+  'People & Body': [
+    { emoji: '👋', name: 'wave', skin_tone_support: true },
+    { emoji: '🙏', name: 'folded hands', skin_tone_support: true },
+    { emoji: '👍', name: 'thumbs up', skin_tone_support: true },
+    { emoji: '👏', name: 'clap', skin_tone_support: true },
+    { emoji: '🤝', name: 'handshake' },
+    { emoji: '💪', name: 'muscle', skin_tone_support: true },
+  ],
+  Flags: [
+    { emoji: '🇱🇰', name: 'Sri Lanka flag' },
+    { emoji: '🇮🇳', name: 'India flag' },
+    { emoji: '🇬🇧', name: 'UK flag' },
+    { emoji: '🇺🇸', name: 'US flag' },
+    { emoji: '🇦🇺', name: 'Australia flag' },
+  ],
+};

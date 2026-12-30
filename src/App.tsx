@@ -1,0 +1,906 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Plus } from 'lucide-react';
+import { ConverterWorkspace } from './components/ConverterWorkspace';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { ExportModal } from './components/ExportModal';
+import { LegalModal } from './components/LegalModal';
+import { LibrarySection } from './components/LibrarySection';
+import { Navbar, type NavSection } from './components/Navbar';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { Sidebar } from './components/Sidebar';
+import type { LegalTab } from './data/legalContent';
+import type {
+  Conversation,
+  ConverterMode,
+  SelectionRange,
+  TabName,
+  TapAction,
+  Theme,
+  WordCategory,
+} from './types';
+import { singlishToSinhala, translateEnglishText } from './utils/singlish';
+import {
+  buildExportText,
+  buildSingleDraftTxt,
+  copyToClipboard,
+  createEmptyConversation,
+  deriveTitle,
+  downloadTextFile,
+  loadLegalConsent,
+  loadStoredConversations,
+  loadStoredFontSize,
+  loadStoredSidebarCollapsed,
+  loadStoredTheme,
+  persistConversations,
+  persistFontSize,
+  saveLegalConsent,
+  SIDEBAR_KEY,
+  THEME_KEY,
+} from './utils/storage';
+
+const INITIAL_CONVS: Conversation[] = (() => {
+  const stored = loadStoredConversations();
+  return stored.length > 0 ? stored : [createEmptyConversation('singlish')];
+})();
+
+export default function App() {
+  const [theme, setTheme] = useState<Theme>(() => loadStoredTheme());
+  const [fontSize, setFontSize] = useState<number>(() => loadStoredFontSize());
+  const [conversations, setConversations] = useState<Conversation[]>(INITIAL_CONVS);
+  const [activeConvId, setActiveConvId] = useState<string>(INITIAL_CONVS[0].id);
+
+  const activeConv = conversations.find((c) => c.id === activeConvId) || conversations[0];
+
+  const [mode, setMode] = useState<ConverterMode>(activeConv.mode || 'singlish');
+  const [inputValue, setInputValue] = useState<string>(activeConv.input || '');
+  const [outputValue, setOutputValue] = useState<string>(activeConv.output || '');
+  const [statusLabel, setStatusLabel] = useState<string>(
+    activeConv.output ? (activeConv.mode === 'singlish' ? 'Live Singlish' : 'Saved') : 'Ready'
+  );
+  const [statusLive, setStatusLive] = useState<boolean>(true);
+  const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const [pulseSeq, setPulseSeq] = useState<number>(0);
+
+  const [activeNav, setActiveNav] = useState<NavSection>('converter');
+  const [activeTab, setActiveTab] = useState<TabName>('words');
+  const [wordCat, setWordCat] = useState<WordCategory>('letters');
+  const [tapAction, setTapAction] = useState<TapAction>('copy');
+
+  const [desktopCollapsed, setDesktopCollapsed] = useState<boolean>(() =>
+    loadStoredSidebarCollapsed()
+  );
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [exportTab, setExportTab] = useState<'txt' | 'backup'>('txt');
+
+  // Legal modal & bottom cookie consent popup
+  const [showConsentBanner, setShowConsentBanner] = useState<boolean>(() => !loadLegalConsent());
+  const [legalOpen, setLegalOpen] = useState<boolean>(false);
+  const [legalTab, setLegalTab] = useState<LegalTab>('privacy');
+
+  // Toast
+  const [toastMsg, setToastMsg] = useState<string>('');
+  const [toastVisible, setToastVisible] = useState<boolean>(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  // Top progress bar (ref-backed so state updaters stay pure)
+  const progressCountRef = useRef<number>(0);
+  const [progressWidth, setProgressWidth] = useState<number>(0);
+  const [progressActive, setProgressActive] = useState<boolean>(false);
+
+  // Refs for smart cursor memory & async safety
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const outputRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastFocusedBoxRef = useRef<'input' | 'output'>('input');
+  const savedSelectionRef = useRef<Record<'input' | 'output', SelectionRange>>({
+    input: { start: inputValue.length, end: inputValue.length },
+    output: { start: outputValue.length, end: outputValue.length },
+  });
+  const translateTimerRef = useRef<number | null>(null);
+  const modeRef = useRef<ConverterMode>(mode);
+  const latestInputRef = useRef<string>(inputValue);
+  const latestOutputRef = useRef<string>(outputValue);
+  const activeConvIdRef = useRef<string>(activeConvId);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+  useEffect(() => {
+    latestInputRef.current = inputValue;
+  }, [inputValue]);
+  useEffect(() => {
+    latestOutputRef.current = outputValue;
+  }, [outputValue]);
+  useEffect(() => {
+    activeConvIdRef.current = activeConvId;
+  }, [activeConvId]);
+
+  // Sync theme to documentElement
+  useEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute('data-theme', theme);
+    html.classList.toggle('dark', theme === 'dark');
+    const metaTheme = document.getElementById('metaThemeColor');
+    if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#17181c' : '#f4f3ef');
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage error
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    persistFontSize(fontSize);
+  }, [fontSize]);
+
+  useEffect(() => {
+    persistConversations(conversations);
+  }, [conversations]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setToastVisible(true);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastVisible(false), 1650);
+  }, []);
+
+  const startProgress = useCallback(() => {
+    progressCountRef.current += 1;
+    setProgressActive(true);
+    setProgressWidth(68);
+  }, []);
+
+  const finishProgress = useCallback(() => {
+    progressCountRef.current = Math.max(0, progressCountRef.current - 1);
+    if (progressCountRef.current === 0) {
+      setProgressWidth(100);
+      window.setTimeout(() => {
+        setProgressActive(false);
+        window.setTimeout(() => {
+          if (progressCountRef.current === 0) setProgressWidth(0);
+        }, 220);
+      }, 200);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+    };
+  }, []);
+
+  const saveDraft = useCallback(
+    (nextMode: ConverterMode, nextInput: string, nextOutput: string, targetId?: string) => {
+      const id = targetId || activeConvIdRef.current;
+      setConversations((prev) => {
+        const current = prev.find((c) => c.id === id);
+        if (!current) return prev;
+        const updated: Conversation = {
+          ...current,
+          mode: nextMode,
+          input: nextInput,
+          output: nextOutput,
+          title: current.customTitle ? current.title : deriveTitle(nextInput, nextOutput),
+          updatedAt: Date.now(),
+        };
+        return [updated, ...prev.filter((c) => c.id !== id)];
+      });
+    },
+    []
+  );
+
+  const pulseOutput = useCallback(() => {
+    setPulseSeq((n) => n + 1);
+  }, []);
+
+  const focusIfVisible = (el: HTMLTextAreaElement | null, pos: number) => {
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const isVisible = rect.bottom > 64 && rect.top < window.innerHeight - 40;
+    if (!isVisible) return;
+    const prevY = window.scrollY;
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+    el.setSelectionRange(pos, pos);
+    if (Math.abs(window.scrollY - prevY) > 1) {
+      window.scrollTo({ top: prevY, behavior: 'instant' as ScrollBehavior });
+    }
+  };
+
+  const recordSelection = useCallback((box: 'input' | 'output', el: HTMLTextAreaElement) => {
+    lastFocusedBoxRef.current = box;
+    savedSelectionRef.current[box] = {
+      start: el.selectionStart ?? el.value.length,
+      end: el.selectionEnd ?? el.value.length,
+    };
+  }, []);
+
+  const runEnglishTranslation = useCallback(
+    async (text: string, convId: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        setOutputValue('');
+        setIsTranslating(false);
+        setStatusLabel('Ready');
+        setStatusLive(true);
+        saveDraft('english', text, '', convId);
+        return;
+      }
+
+      setIsTranslating(true);
+      setStatusLabel('Translating');
+      setStatusLive(true);
+      startProgress();
+      try {
+        const result = await translateEnglishText(trimmed);
+        if (
+          modeRef.current !== 'english' ||
+          latestInputRef.current.trim() !== trimmed ||
+          activeConvIdRef.current !== convId
+        ) {
+          return;
+        }
+        if (result.status === 'translated' && result.text) {
+          setOutputValue(result.text);
+          setStatusLabel('Translated');
+          setStatusLive(true);
+          pulseOutput();
+          saveDraft('english', text, result.text, convId);
+        } else if (result.status === 'online' && result.text) {
+          setOutputValue(result.text);
+          setStatusLabel('Online');
+          setStatusLive(true);
+          pulseOutput();
+          saveDraft('english', text, result.text, convId);
+        } else if (result.status === 'offline') {
+          setStatusLabel('Offline');
+          setStatusLive(false);
+          saveDraft('english', text, latestOutputRef.current, convId);
+          showToast('Connect to internet for full English translation');
+        } else {
+          setStatusLabel('Try again');
+          setStatusLive(false);
+        }
+      } finally {
+        setIsTranslating(false);
+        finishProgress();
+      }
+    },
+    [finishProgress, pulseOutput, saveDraft, showToast, startProgress]
+  );
+
+  const processInput = useCallback(
+    (nextVal: string, nextMode: ConverterMode = modeRef.current) => {
+      const convId = activeConvIdRef.current;
+      if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+
+      if (nextMode === 'singlish') {
+        const converted = singlishToSinhala(nextVal);
+        setIsTranslating(false);
+        if (converted !== latestOutputRef.current) {
+          setOutputValue(converted);
+          latestOutputRef.current = converted;
+          pulseOutput();
+        }
+        setStatusLabel(nextVal ? 'Live Singlish' : 'Ready');
+        setStatusLive(true);
+        saveDraft('singlish', nextVal, converted, convId);
+      } else {
+        saveDraft('english', nextVal, latestOutputRef.current, convId);
+        if (!nextVal.trim()) {
+          setIsTranslating(false);
+          setOutputValue('');
+          setStatusLabel('Ready');
+          setStatusLive(true);
+          saveDraft('english', nextVal, '', convId);
+          return;
+        }
+        translateTimerRef.current = window.setTimeout(() => {
+          runEnglishTranslation(nextVal, convId);
+        }, 420);
+      }
+    },
+    [runEnglishTranslation, saveDraft]
+  );
+
+  const applyConversation = useCallback(
+    (conv: Conversation) => {
+      if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+      setIsTranslating(false);
+      setActiveConvId(conv.id);
+      setMode(conv.mode || 'singlish');
+      setInputValue(conv.input || '');
+      setOutputValue(conv.output || '');
+      savedSelectionRef.current = {
+        input: { start: (conv.input || '').length, end: (conv.input || '').length },
+        output: { start: (conv.output || '').length, end: (conv.output || '').length },
+      };
+      lastFocusedBoxRef.current = 'input';
+      setStatusLabel(conv.output ? (conv.mode === 'singlish' ? 'Live Singlish' : 'Saved') : 'Ready');
+      setStatusLive(true);
+      pulseOutput();
+    },
+    [pulseOutput]
+  );
+
+  const handleNewConversation = () => {
+    const current = conversations.find((c) => c.id === activeConvId);
+    if (current && !current.input.trim() && !current.output.trim() && !current.customTitle) {
+      setMobileSidebarOpen(false);
+      lastFocusedBoxRef.current = 'input';
+      focusIfVisible(inputRef.current, inputValue.length);
+      showToast('Ready — start typing your new draft');
+      return;
+    }
+    const fresh = createEmptyConversation(mode);
+    setConversations((prev) => [fresh, ...prev]);
+    applyConversation(fresh);
+    setMobileSidebarOpen(false);
+    requestAnimationFrame(() => {
+      lastFocusedBoxRef.current = 'input';
+      savedSelectionRef.current.input = { start: 0, end: 0 };
+      focusIfVisible(inputRef.current, 0);
+    });
+    showToast('Started new draft');
+  };
+
+  const handleSelectConversation = (id: string) => {
+    const target = conversations.find((c) => c.id === id);
+    if (!target) return;
+    applyConversation(target);
+    setMobileSidebarOpen(false);
+  };
+
+  const handleQuickCopyDraft = async (conv: Conversation) => {
+    const text = conv.output || conv.input;
+    if (!text) {
+      showToast('This draft is empty');
+      return;
+    }
+    await copyToClipboard(text);
+    showToast(`Copied “${conv.title.slice(0, 18)}${conv.title.length > 18 ? '…' : ''}” ✓`);
+  };
+
+  const handleDownloadSingleDraft = () => {
+    if (!inputValue.trim() && !outputValue.trim()) {
+      showToast('Nothing to download yet');
+      return;
+    }
+    const conv: Conversation = {
+      ...activeConv,
+      mode,
+      input: inputValue,
+      output: outputValue,
+    };
+    const slug = (conv.title || 'akuru-draft')
+      .replace(/[^\w\u0D80-\u0DFF-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+    const filename = `${slug || 'akuru-draft'}.txt`;
+    downloadTextFile(filename, buildSingleDraftTxt(conv), 'text/plain;charset=utf-8');
+    showToast(`Downloaded ${filename} ✓`);
+  };
+
+  const handleRenameConversation = (id: string, rawTitle: string) => {
+    const trimmed = rawTitle.trim();
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id !== id) return c;
+        if (trimmed) {
+          const title = trimmed.slice(0, 48);
+          showToast(`Renamed to “${title.slice(0, 20)}${title.length > 20 ? '…' : ''}”`);
+          return { ...c, title, customTitle: true };
+        }
+        return { ...c, title: deriveTitle(c.input, c.output), customTitle: false };
+      })
+    );
+  };
+
+  const handleDeleteConversation = (id: string) => {
+    const next = conversations.filter((c) => c.id !== id);
+    if (next.length === 0) {
+      const fresh = createEmptyConversation(mode);
+      setConversations([fresh]);
+      applyConversation(fresh);
+      showToast('Draft deleted');
+      return;
+    }
+    setConversations(next);
+    if (id === activeConvId) {
+      applyConversation(next[0]);
+    }
+    showToast('Draft deleted');
+  };
+
+  const handleClearAllConversations = () => {
+    const fresh = createEmptyConversation(mode);
+    setConversations([fresh]);
+    applyConversation(fresh);
+    showToast('All drafts cleared');
+  };
+
+  const handleRestoreBackup = (
+    restored: Conversation[],
+    strategy: 'merge' | 'replace',
+    prefs?: { fontSize?: number; theme?: Theme }
+  ) => {
+    if (prefs?.fontSize) setFontSize(prefs.fontSize);
+    if (prefs?.theme) setTheme(prefs.theme);
+
+    if (strategy === 'replace') {
+      const sorted = [...restored].sort((a, b) => b.updatedAt - a.updatedAt);
+      setConversations(sorted);
+      applyConversation(sorted[0]);
+      showToast(`Restored ${sorted.length} draft${sorted.length === 1 ? '' : 's'} ✓`);
+      return;
+    }
+
+    const existingById = new Map<string, Conversation>();
+    for (const c of conversations) existingById.set(c.id, c);
+    let added = 0;
+    for (const r of restored) {
+      if (!existingById.has(r.id)) {
+        existingById.set(r.id, r);
+        added++;
+      } else {
+        const cur = existingById.get(r.id)!;
+        if (r.updatedAt > cur.updatedAt) existingById.set(r.id, r);
+      }
+    }
+    const merged = Array.from(existingById.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+    setConversations(merged);
+    if (merged.length > 0 && !merged.some((c) => c.id === activeConvId)) {
+      applyConversation(merged[0]);
+    }
+    showToast(
+      added > 0
+        ? `Merged ${added} new draft${added === 1 ? '' : 's'} ✓`
+        : `Backup synced (${restored.length} drafts checked) ✓`
+    );
+  };
+
+  const handleToggleSidebar = () => {
+    const isMobile = window.matchMedia('(max-width: 1023px)').matches;
+    if (isMobile) {
+      setMobileSidebarOpen((v) => !v);
+    } else {
+      setDesktopCollapsed((prev) => {
+        const next = !prev;
+        try {
+          localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0');
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+    }
+  };
+
+  const scrollToElementIfNeeded = (elementId: string) => {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    // Only scroll gently if the section is out of view (never jump if already looking at it)
+    if (rect.top < 0 || rect.top > window.innerHeight * 0.72) {
+      const top = Math.max(0, window.scrollY + rect.top - 78);
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  };
+
+  const handleNavigate = (target: NavSection) => {
+    setActiveNav(target);
+    if (target === 'converter') {
+      scrollToElementIfNeeded('converter');
+    } else {
+      setActiveTab(target);
+      scrollToElementIfNeeded('library');
+    }
+  };
+
+  const handleQuickJumpLibrary = (tab: TabName, cat?: WordCategory) => {
+    setActiveTab(tab);
+    setActiveNav(tab);
+    if (cat) setWordCat(cat);
+    setMobileSidebarOpen(false);
+    scrollToElementIfNeeded('library');
+  };
+
+  const handleModeChange = (nextMode: ConverterMode) => {
+    setMode(nextMode);
+    modeRef.current = nextMode;
+    processInput(inputValue, nextMode);
+    if (nextMode === 'singlish') pulseOutput();
+  };
+
+  const handleApplySuggestion = (start: number, end: number, replacementKey: string) => {
+    const after = inputValue.slice(end);
+    const needsSpace = after.length === 0 || !/^\s/.test(after);
+    const inserted = replacementKey + (needsSpace ? ' ' : '');
+    const nextVal = inputValue.slice(0, start) + inserted + after;
+    const newPos = start + inserted.length;
+
+    setInputValue(nextVal);
+    latestInputRef.current = nextVal;
+    savedSelectionRef.current.input = { start: newPos, end: newPos };
+    lastFocusedBoxRef.current = 'input';
+
+    const converted = singlishToSinhala(nextVal);
+    setOutputValue(converted);
+    setStatusLabel('Live Singlish');
+    setStatusLive(true);
+    saveDraft('singlish', nextVal, converted);
+    pulseOutput();
+
+    requestAnimationFrame(() => focusIfVisible(inputRef.current, newPos));
+  };
+
+  const handleTrySample = () => {
+    const sample =
+      mode === 'singlish'
+        ? 'ayubowan! shrii lankaa magee aadharaNiiya ratayi. sthuthiyi!'
+        : 'Good morning friend, welcome to Sri Lanka!';
+    setInputValue(sample);
+    latestInputRef.current = sample;
+    savedSelectionRef.current.input = { start: sample.length, end: sample.length };
+    lastFocusedBoxRef.current = 'input';
+    processInput(sample, mode);
+    pulseOutput();
+  };
+
+  const handleClear = () => {
+    if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+    setIsTranslating(false);
+    setInputValue('');
+    latestInputRef.current = '';
+    setOutputValue('');
+    savedSelectionRef.current = {
+      input: { start: 0, end: 0 },
+      output: { start: 0, end: 0 },
+    };
+    lastFocusedBoxRef.current = 'input';
+    setStatusLabel('Ready');
+    setStatusLive(true);
+    saveDraft(mode, '', '');
+    focusIfVisible(inputRef.current, 0);
+  };
+
+  const handlePaste = async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (txt) {
+        setInputValue(txt);
+        latestInputRef.current = txt;
+        savedSelectionRef.current.input = { start: txt.length, end: txt.length };
+        lastFocusedBoxRef.current = 'input';
+        processInput(txt, mode);
+        pulseOutput();
+        requestAnimationFrame(() => focusIfVisible(inputRef.current, txt.length));
+        showToast('Pasted!');
+      }
+    } catch {
+      focusIfVisible(inputRef.current, inputValue.length);
+      showToast('Press Ctrl+V or long-press to paste');
+    }
+  };
+
+  const handleCopyOutput = async (): Promise<boolean> => {
+    if (!outputValue) {
+      showToast('Nothing to copy yet');
+      return false;
+    }
+    await copyToClipboard(outputValue);
+    showToast('Copied Sinhala Unicode ✓');
+    return true;
+  };
+
+  const handleShare = async () => {
+    if (!outputValue) return;
+    try {
+      await navigator.share({ text: outputValue });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
+  // Never jump page scroll when tapping words, emojis, or typing guide items
+  const handleItemTap = useCallback(
+    async (str: string) => {
+      const prevY = window.scrollY;
+      if (tapAction === 'copy') {
+        await copyToClipboard(str);
+        showToast(`Copied: ${str.slice(0, 22)}${str.length > 22 ? '…' : ''}`);
+        requestAnimationFrame(() => {
+          if (Math.abs(window.scrollY - prevY) > 1) {
+            window.scrollTo({ top: prevY, behavior: 'instant' as ScrollBehavior });
+          }
+        });
+        return;
+      }
+
+      const box = lastFocusedBoxRef.current === 'output' ? 'output' : 'input';
+      const currentVal = box === 'output' ? latestOutputRef.current : latestInputRef.current;
+      const sel = savedSelectionRef.current[box];
+      const maxLen = currentVal.length;
+      const start = Math.min(sel.start ?? maxLen, maxLen);
+      const end = Math.min(sel.end ?? maxLen, maxLen);
+
+      const nextVal = currentVal.slice(0, start) + str + currentVal.slice(end);
+      const newPos = start + str.length;
+      savedSelectionRef.current[box] = { start: newPos, end: newPos };
+
+      if (box === 'input') {
+        setInputValue(nextVal);
+        latestInputRef.current = nextVal;
+        if (modeRef.current === 'singlish') {
+          const converted = singlishToSinhala(nextVal);
+          setOutputValue(converted);
+          setStatusLabel('Live Singlish');
+          setStatusLive(true);
+          saveDraft('singlish', nextVal, converted);
+          pulseOutput();
+        } else {
+          processInput(nextVal, 'english');
+        }
+      } else {
+        setOutputValue(nextVal);
+        latestOutputRef.current = nextVal;
+        saveDraft(modeRef.current, latestInputRef.current, nextVal);
+        pulseOutput();
+      }
+
+      // Only focus if the target textarea is already visible — keeps user right where they are
+      const el = box === 'output' ? outputRef.current : inputRef.current;
+      requestAnimationFrame(() => {
+        focusIfVisible(el, newPos);
+        if (Math.abs(window.scrollY - prevY) > 1) {
+          window.scrollTo({ top: prevY, behavior: 'instant' as ScrollBehavior });
+        }
+      });
+
+      showToast(`Inserted: ${str}`);
+    },
+    [processInput, pulseOutput, saveDraft, showToast, tapAction]
+  );
+
+  const handleAcceptConsent = (value: 'all' | 'essential') => {
+    saveLegalConsent(value);
+    setShowConsentBanner(false);
+    showToast(
+      value === 'all' ? 'Preferences saved ✓' : 'Essential storage only saved ✓'
+    );
+  };
+
+  const openLegal = (tab: LegalTab) => {
+    setLegalTab(tab);
+    setLegalOpen(true);
+  };
+
+  const exportText = exportOpen ? buildExportText(conversations) : '';
+
+  return (
+    <div className="min-h-screen flex w-full bg-[var(--bg)] text-[var(--text)]">
+      {/* Top Progress Bar */}
+      <div
+        aria-hidden="true"
+        className={`fixed top-0 left-0 right-0 h-[3px] z-80 pointer-events-none transition-opacity duration-200 ${
+          progressActive ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <div
+          className="top-progress-bar h-full rounded-r-full"
+          style={{ width: `${progressWidth}%` }}
+        />
+      </div>
+
+      {/* Left Sidebar */}
+      <Sidebar
+        conversations={conversations}
+        activeConvId={activeConvId}
+        desktopCollapsed={desktopCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onToggleSidebar={handleToggleSidebar}
+        onNewConversation={handleNewConversation}
+        onSelectConversation={handleSelectConversation}
+        onQuickCopyDraft={handleQuickCopyDraft}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
+        onOpenExport={(tab) => {
+          setExportTab(tab);
+          setMobileSidebarOpen(false);
+          setExportOpen(true);
+        }}
+        onClearAll={handleClearAllConversations}
+        onQuickJumpLibrary={handleQuickJumpLibrary}
+      />
+
+      {/* Right Main Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <Navbar
+          theme={theme}
+          activeNav={activeNav}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleSidebar={handleToggleSidebar}
+          onNavigate={handleNavigate}
+          onOpenBackup={() => {
+            setExportTab('backup');
+            setExportOpen(true);
+          }}
+        />
+
+        <main className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 flex-1">
+          {/* Compact Hero Banner (echoes MOVEA "THE OUTPOST" banner) */}
+          <section className="akuru-hero-banner rounded-[22px] px-5 py-5 sm:px-7 sm:py-6 mb-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="font-brand font-bold tracking-tight text-[clamp(22px,3vw,30px)] text-white leading-tight [text-wrap:balance]">
+                English &amp; Singlish to Sinhala
+              </h1>
+              <p className="mt-1 text-[13.5px] text-white/70 max-w-[540px] leading-relaxed">
+                Live Sinhala Unicode conversion with word suggestions, offline emoji keyboard, and
+                private local backups.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={handleTrySample}
+                className="inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 bg-[#f17c4c] text-[#181210] text-[13px] font-semibold cursor-pointer transition-all hover:bg-[#ff8e5e] active:scale-95 whitespace-nowrap"
+              >
+                <span className="w-7 h-7 rounded-full bg-white/30 inline-flex items-center justify-center">
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+                <span>Try sample</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleNewConversation}
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 bg-white/10 text-white border border-white/15 text-[13px] font-semibold cursor-pointer transition-all hover:bg-white/16 active:scale-95 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New draft</span>
+              </button>
+            </div>
+          </section>
+
+          <ConverterWorkspace
+            mode={mode}
+            inputValue={inputValue}
+            outputValue={outputValue}
+            fontSize={fontSize}
+            statusLabel={statusLabel}
+            statusLive={statusLive}
+            isLoading={isTranslating}
+            pulseSeq={pulseSeq}
+            inputRef={inputRef}
+            outputRef={outputRef}
+            onModeChange={handleModeChange}
+            onInputChange={(val) => {
+              setInputValue(val);
+              latestInputRef.current = val;
+              processInput(val);
+            }}
+            onOutputChange={(val) => {
+              setOutputValue(val);
+              latestOutputRef.current = val;
+              saveDraft(mode, inputValue, val);
+            }}
+            onFontSizeChange={setFontSize}
+            onRecordSelection={recordSelection}
+            onApplySuggestion={handleApplySuggestion}
+            onTrySample={handleTrySample}
+            onClear={handleClear}
+            onPaste={handlePaste}
+            onCopyOutput={handleCopyOutput}
+            onDownloadSingle={handleDownloadSingleDraft}
+            onShare={handleShare}
+          />
+
+          <LibrarySection
+            activeTab={activeTab}
+            wordCat={wordCat}
+            tapAction={tapAction}
+            onTabChange={(tab) => {
+              setActiveTab(tab);
+              setActiveNav(tab);
+            }}
+            onWordCatChange={setWordCat}
+            onTapActionChange={setTapAction}
+            onItemTap={(str) => handleItemTap(str)}
+            onStartProgress={startProgress}
+            onFinishProgress={finishProgress}
+            onNotify={showToast}
+          />
+        </main>
+
+        <footer className="pb-safe mt-auto border-t border-[var(--border)] py-5 text-[12.5px] text-[var(--text-muted)]">
+          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <span>
+              &copy; 2006 Akuru · Singlish &amp; English to Sinhala Unicode — Artify Entertainment
+            </span>
+            <div className="flex items-center gap-3 flex-wrap justify-center">
+              <button
+                type="button"
+                onClick={() => openLegal('privacy')}
+                className="hover:text-[var(--orange)] cursor-pointer transition-colors"
+              >
+                Privacy Policy
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => openLegal('cookies')}
+                className="hover:text-[var(--orange)] cursor-pointer transition-colors"
+              >
+                Cookies
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => openLegal('terms')}
+                className="hover:text-[var(--orange)] cursor-pointer transition-colors"
+              >
+                Terms
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => openLegal('credits')}
+                className="hover:text-[var(--orange)] cursor-pointer transition-colors"
+              >
+                Credits
+              </button>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      <ExportModal
+        open={exportOpen}
+        initialTab={exportTab}
+        txtContent={exportText}
+        conversations={conversations}
+        theme={theme}
+        fontSize={fontSize}
+        onClose={() => setExportOpen(false)}
+        onRestore={handleRestoreBackup}
+        onNotify={showToast}
+      />
+
+      <LegalModal
+        open={legalOpen}
+        initialTab={legalTab}
+        onClose={() => setLegalOpen(false)}
+        onNotify={showToast}
+      />
+
+      <CookieConsentBanner
+        visible={showConsentBanner}
+        onAcceptAll={() => handleAcceptConsent('all')}
+        onEssentialOnly={() => handleAcceptConsent('essential')}
+        onOpenLegal={openLegal}
+      />
+
+      <OfflineIndicator />
+
+      {/* Toast Notification (lifted above cookie bar when visible) */}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`fixed left-1/2 z-75 px-5 py-2.5 rounded-full bg-[#191b22] text-[#f4f5f7] border border-[#f17c4c]/70 font-si text-[13.5px] font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.48)] pointer-events-none whitespace-nowrap transition-all duration-250 ${
+          showConsentBanner ? 'bottom-[120px] md:bottom-[92px]' : 'bottom-6'
+        } ${
+          toastVisible
+            ? 'opacity-100 -translate-x-1/2 translate-y-0 scale-100'
+            : 'opacity-0 -translate-x-1/2 translate-y-4 scale-95'
+        }`}
+      >
+        {toastMsg}
+      </div>
+    </div>
+  );
+}
