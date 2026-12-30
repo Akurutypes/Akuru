@@ -106,11 +106,11 @@ export const LEGAL_DOCS: LegalDoc[] = [
     id: 'credits',
     label: 'Credits',
     title: 'Open Source & Credits',
-    updated: 'Akuru · Artify Entertainment',
+    updated: 'Akuru · Madhuka Premathilaka · Sri Lanka',
     sections: [
       {
         heading: '1. Creator',
-        body: 'Akuru — Simple Singlish & English to Sinhala Unicode converter by Artify Entertainment.',
+        body: 'Akuru — Simple Singlish & English to Sinhala Unicode converter created by Madhuka Premathilaka (Sri Lanka · Artify Entertainment). Contact: lonexzmadhuka@gmail.com.',
       },
       {
         heading: '2. Typography & Emoji Data',

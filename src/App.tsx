@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
+import { AboutGuideSection } from './components/AboutGuideSection';
 import { ConverterWorkspace } from './components/ConverterWorkspace';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { ExportModal } from './components/ExportModal';
@@ -815,14 +816,23 @@ export default function App() {
             onFinishProgress={finishProgress}
             onNotify={showToast}
           />
+
+          <AboutGuideSection onOpenPrivacyModal={() => openLegal('privacy')} />
         </main>
 
         <footer className="pb-safe mt-auto border-t border-[var(--border)] py-5 text-[12.5px] text-[var(--text-muted)]">
           <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2.5">
             <span>
-              &copy; 2006 Akuru · Singlish &amp; English to Sinhala Unicode — Artify Entertainment
+              &copy; 2026 Akuru by Madhuka Premathilaka · Sri Lanka · Artify Entertainment
             </span>
             <div className="flex items-center gap-3 flex-wrap justify-center">
+              <a
+                href="#about"
+                className="hover:text-[var(--orange)] transition-colors"
+              >
+                About &amp; FAQ
+              </a>
+              <span aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={() => openLegal('privacy')}
