@@ -8,6 +8,7 @@ import { LegalModal } from './components/LegalModal';
 import { LibrarySection } from './components/LibrarySection';
 import { Navbar, type NavSection } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { OwlFeedbackBot } from './components/OwlFeedbackBot';
 import { Sidebar } from './components/Sidebar';
 import type { LegalTab } from './data/legalContent';
 import type {
@@ -912,6 +913,8 @@ export default function App() {
       />
 
       <OfflineIndicator />
+
+      <OwlFeedbackBot lifted={showConsentBanner} onNotify={showToast} />
 
       {/* Toast Notification (lifted above cookie bar when visible) */}
       <div

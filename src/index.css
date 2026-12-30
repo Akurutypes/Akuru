@@ -509,6 +509,112 @@
   transition: transform 0.14s var(--ease-snappy);
 }
 
+/* Cute Owl Feedback Mascot Animations */
+@keyframes owlFloat {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
+}
+
+@keyframes owlBlink {
+  0%, 42%, 46%, 92%, 96%, 100% { transform: scaleY(1); }
+  44%, 94% { transform: scaleY(0.1); }
+}
+
+@keyframes owlHop {
+  0% { transform: scale(1, 1) translateY(0) rotate(0deg); }
+  18% { transform: scale(1.12, 0.86) translateY(3px) rotate(-4deg); }
+  42% { transform: scale(0.92, 1.12) translateY(-13px) rotate(6deg); }
+  64% { transform: scale(1.06, 0.94) translateY(-3px) rotate(-4deg); }
+  82% { transform: scale(0.98, 1.03) translateY(-2px) rotate(2deg); }
+  100% { transform: scale(1, 1) translateY(0) rotate(0deg); }
+}
+
+@keyframes owlWingFlapLeft {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-28deg); }
+  50% { transform: rotate(6deg); }
+  75% { transform: rotate(-22deg); }
+}
+
+@keyframes owlWingFlapRight {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(28deg); }
+  50% { transform: rotate(-6deg); }
+  75% { transform: rotate(22deg); }
+}
+
+@keyframes owlEarWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-10deg); }
+  65% { transform: rotate(8deg); }
+}
+
+@keyframes owlSparklePop {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.35); }
+  28% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.75); }
+}
+
+@keyframes owlChatIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.93); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes owlMsgIn {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.owl-idle {
+  animation: owlFloat 3.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.owl-hop {
+  animation: owlHop 0.62s var(--ease-spring);
+  transform-origin: center bottom;
+}
+.owl-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: owlBlink 5.2s ease-in-out infinite;
+}
+.owl-wing-l {
+  transform-box: fill-box;
+  transform-origin: 85% 20%;
+}
+.owl-wing-r {
+  transform-box: fill-box;
+  transform-origin: 15% 20%;
+}
+.owl-hop .owl-wing-l,
+.owl-trigger:hover .owl-wing-l {
+  animation: owlWingFlapLeft 0.56s var(--ease-spring);
+}
+.owl-hop .owl-wing-r,
+.owl-trigger:hover .owl-wing-r {
+  animation: owlWingFlapRight 0.56s var(--ease-spring);
+}
+.owl-ear-l,
+.owl-ear-r {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.owl-hop .owl-ear-l {
+  animation: owlEarWiggle 0.5s var(--ease-spring);
+}
+.owl-hop .owl-ear-r {
+  animation: owlEarWiggle 0.5s var(--ease-spring) reverse;
+}
+.owl-burst {
+  animation: owlSparklePop 0.85s var(--ease-spring) forwards;
+}
+.owl-chat-enter {
+  animation: owlChatIn 0.28s var(--ease-spring);
+}
+.owl-msg-enter {
+  animation: owlMsgIn 0.24s var(--ease-spring) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
