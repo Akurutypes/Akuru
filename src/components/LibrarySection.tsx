@@ -33,9 +33,53 @@ interface LibrarySectionProps {
 }
 
 const TEST_FONT = '18px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
+const TWEMOJI_SVG_BASE = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg';
 
 function isFlagEmoji(str: string): boolean {
-  return /[\u{1F1E6}-\u{1F1FF}]{2}/u.test(str);
+  return /^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(str);
+}
+
+function getFlagSvgUrl(emoji: string): string | null {
+  if (!isFlagEmoji(emoji)) return null;
+  const points = Array.from(emoji).map((c) => c.codePointAt(0)?.toString(16)).filter(Boolean);
+  return points.length === 2 ? `${TWEMOJI_SVG_BASE}/${points.join('-')}.svg` : null;
+}
+
+const FlagEmojiGlyph: React.FC<{ emoji: string; size?: number }> = ({ emoji, size = 24 }) => {
+  const [failed, setFailed] = useState(false);
+  const url = getFlagSvgUrl(emoji);
+  if (!url || failed) {
+    return <>{emoji}</>;
+  }
+  return (
+    <img
+      src={url}
+      alt={emoji}
+      width={size}
+      height={size}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="object-contain pointer-events-none select-none"
+    />
+  );
+};
+
+interface RawEmojiItem extends EmojiItem {
+  emoji_version?: string;
+}
+
+function pixelsMatch(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.abs(a[i + 3] - b[i + 3]) > 24) {
+      diff++;
+      if (diff > 6) return false;
+    }
+  }
+  return true;
 }
 
 function normalizeAndFilterEmojis(raw: unknown): {
@@ -52,42 +96,68 @@ function normalizeAndFilterEmojis(raw: unknown): {
   canvas.height = 24;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   let refWidth = 18;
+  let tofuPixels: Uint8ClampedArray | null = null;
   if (ctx) {
     ctx.font = TEST_FONT;
+    ctx.textBaseline = 'middle';
     refWidth = ctx.measureText('😀').width || 18;
+    // Render an unassigned sentinel codepoint to capture the device's "tofu box" (□)
+    ctx.clearRect(0, 0, 24, 24);
+    ctx.fillText('\u{10FFFD}', 1, 13);
+    tofuPixels = new Uint8ClampedArray(ctx.getImageData(0, 0, 24, 24).data);
   }
 
-  const skipPixelScan =
-    typeof window !== 'undefined' &&
-    (window.matchMedia('(max-width: 767px)').matches ||
-      window.matchMedia('(pointer: coarse)').matches);
+  const isRenderable = (item: RawEmojiItem): boolean => {
+    const em = item.emoji;
+    if (!em) return false;
+    // Flags render via Twemoji SVG on Windows/Linux and natively on iOS/Android
+    if (isFlagEmoji(em)) return true;
 
-  const isRenderable = (em: string): boolean => {
-    if (!ctx || isFlagEmoji(em)) return true;
+    const ver = parseFloat(item.emoji_version || '0');
+    // Hide ultra-new Unicode 15.1 / 16.0 / 17.0 emojis that break as boxes on most devices
+    if (ver >= 15.1) return false;
+
+    if (!ctx) return true;
     ctx.font = TEST_FONT;
     const w = ctx.measureText(em).width;
-    if (em.includes('\u200D') && w > refWidth * 1.45) return false;
     if (w <= 0) return false;
-    if (skipPixelScan) return true;
-    ctx.clearRect(0, 0, 24, 24);
-    ctx.textBaseline = 'middle';
-    ctx.fillText(em, 1, 13);
-    const data = ctx.getImageData(0, 0, 24, 24).data;
-    let nonEmpty = 0;
-    for (let i = 3; i < data.length; i += 4) {
-      if (data[i] > 10) nonEmpty++;
+
+    // Catch broken/split ZWJ sequences that render side-by-side instead of combined
+    if (em.includes('\u200D') && w > refWidth * 1.45) return false;
+
+    // Check tofu / blank rendering on Unicode 15.0 & ZWJ emojis (fast: only ~150 items)
+    if (ver >= 15.0 || em.includes('\u200D')) {
+      ctx.clearRect(0, 0, 24, 24);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(em, 1, 13);
+      const data = ctx.getImageData(0, 0, 24, 24).data;
+      let nonEmpty = 0;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] > 10) nonEmpty++;
+      }
+      if (nonEmpty <= 8) return false;
+      if (tofuPixels && pixelsMatch(data, tofuPixels)) return false;
     }
-    return nonEmpty > 8;
+
+    return true;
   };
 
   let hiddenCount = 0;
   for (const [groupName, list] of entries) {
     if (!groupName || groupName === 'Component' || !Array.isArray(list)) continue;
     const valid: EmojiItem[] = [];
-    for (const item of list as EmojiItem[]) {
+    for (const item of list as RawEmojiItem[]) {
       if (!item || !item.emoji) continue;
-      if (isRenderable(item.emoji)) valid.push(item);
-      else hiddenCount++;
+      if (isRenderable(item)) {
+        valid.push({
+          emoji: item.emoji,
+          name: item.name,
+          slug: item.slug,
+          skin_tone_support: item.skin_tone_support,
+        });
+      } else {
+        hiddenCount++;
+      }
     }
     if (valid.length) grouped[groupName] = valid;
   }
@@ -254,10 +324,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
   };
 
   const applySkinTone = (item: EmojiItem): string => {
-    if (!activeTone || !item.skin_tone_support || item.emoji.includes('\u200D')) {
+    if (!activeTone || !item.skin_tone_support || item.emoji.includes('\u200D') || isFlagEmoji(item.emoji)) {
       return item.emoji;
     }
-    return item.emoji.replace(/\uFE0F$/u, '') + activeTone;
+    // Strip trailing variation selector before attaching Fitzpatrick tone modifier
+    const base = item.emoji.replace(/\uFE0F+$/u, '');
+    return base + activeTone;
   };
 
   const handleEmojiClick = (ch: string) => {
@@ -569,8 +641,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                         : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]'
                     }`}
                   >
-                    <span className="font-emoji text-[14px] leading-none">
-                      {CAT_ICONS[name] || '🔹'}
+                    <span className="font-emoji text-[14px] leading-none inline-flex items-center">
+                      {isFlagEmoji(CAT_ICONS[name] || '') ? (
+                        <FlagEmojiGlyph emoji={CAT_ICONS[name]} size={15} />
+                      ) : (
+                        CAT_ICONS[name] || '🔹'
+                      )}
                     </span>
                     <span>{name.split(' & ')[0]}</span>
                   </button>
@@ -631,7 +707,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                             onClick={() => handleEmojiClick(ch)}
                             className="emoji-btn-fast h-[42px] sm:h-[46px] w-full rounded-md bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer hover:bg-[var(--accent-soft)] active:opacity-75"
                           >
-                            {ch}
+                            {isFlagEmoji(ch) ? <FlagEmojiGlyph emoji={ch} size={24} /> : ch}
                           </button>
                         );
                       })}

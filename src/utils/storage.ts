@@ -6,7 +6,7 @@ export const SIDEBAR_KEY = 'akuru_sidebar_collapsed';
 export const SKIN_TONE_KEY = 'akuru_skin_tone';
 export const RECENT_EMOJIS_KEY = 'akuru_recent_emojis';
 export const FONT_SIZE_KEY = 'akuru_font_size';
-export const EMOJI_CACHE_KEY = 'akuru_emoji_cache_v1';
+export const EMOJI_CACHE_KEY = 'akuru_emoji_cache_v2';
 export const LEGAL_CONSENT_KEY = 'akuru_legal_consent_v1';
 
 export type LegalConsentValue = 'all' | 'essential' | null;

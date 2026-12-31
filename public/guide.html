@@ -760,18 +760,23 @@
         renderChips('pillamGrid', [
           ['ක', 'ka', 'base'], ['කා', 'kaa', 'aela-pilla'], ['කැ', 'kae', 'aeda-pilla'], ['කෑ', 'kaae', 'diga aeda'],
           ['කි', 'ki', 'is-pilla'], ['කී', 'kii', 'diga is-pilla'], ['කු', 'ku', 'paa-pilla'], ['කූ', 'kuu', 'diga paa-pilla'],
-          ['කෙ', 'ke', 'kombuva'], ['කේ', 'kee', 'diga kombu'], ['කෛ', 'kai', 'kombu deka'], ['කො', 'ko', 'kombu + aela'],
-          ['කෝ', 'koo', 'kombu + hal'], ['කෞ', 'kau', 'gayanukitta'], ['ක්', 'k', 'al-lakuna'],
+          ['කෘ', 'kR', 'gaeta-pilla'], ['කෙ', 'ke', 'kombuva'], ['කේ', 'kee', 'diga kombu'], ['කෛ', 'kai', 'kombu deka'],
+          ['කො', 'ko', 'kombu + aela'], ['කෝ', 'koo', 'kombu + aela hal'], ['කෞ', 'kau', 'gayanukitta'], ['ක්', 'k', 'al-lakuna'],
         ]);
 
         renderChips('conjunctGrid', [
           ['ඟ', 'nnga', 'sanyaka g'], ['ඳ', 'nnda', 'sanyaka dh'], ['ඬ', 'nnDa', 'sanyaka d'], ['ඹ', 'mmba', 'sanyaka b'],
-          ['ඦ', 'nnja', 'sanyaka j'], ['ඥ', 'gna', 'gna'], ['ඤ', 'nya', 'nya'], ['ළු', 'Lu', 'murdhaja Lu'],
-          ['ක්‍ෂ', 'ksha', 'ksha'], ['ක්‍ෂේ', 'kshee', 'kshe'], ['ශ්‍රී', 'shrii', 'Sri'], ['ශ්‍රා', 'shraa', 'shraa'],
-          ['ප්‍රා', 'praa', 'praa'], ['ත්‍රා', 'thraa', 'thraa'], ['ක්‍රා', 'kraa', 'kraa'], ['ග්‍රා', 'graa', 'graa'],
-          ['බ්‍රා', 'braa', 'braa'], ['ද්‍රා', 'dhraa', 'dhraa'], ['ස්‍රා', 'sraa', 'sraa'], ['ද්‍යා', 'dhyaa', 'vidyaa'],
-          ['න්‍යා', 'nyaa', 'nyaaya'], ['ව්‍යා', 'vyaa', 'vyaapaara'], ['ත්‍යා', 'thyaa', 'thyaaga'], ['ධ්‍යා', 'dhyaa', 'adhyaapana'],
-          ['ශ්‍යා', 'shyaa', 'shyaama'], ['ෂ්‍යා', 'Shyaa', 'shishyaa'], ['ර්ය', 'rya', 'repaya'], ['ර්යේ', 'ryee', 'repaya ee'],
+          ['ඦ', 'nnja', 'rare'], ['ඥ', 'gna', 'gnanaya'], ['ඥා', 'gnaa', 'gnathiya'], ['ඤ', 'nya', 'pancha'],
+          ['ළු', 'Lu', 'murdhaja Lu'], ['ළූ', 'Luu', 'Loonu'], ['රු', 'ru', 'rupiyala'], ['රූ', 'ruu', 'roopaya'],
+          ['ක්‍ෂ', 'ksha', 'ksha'], ['ක්ෂ', 'ksha', 'standard'], ['ක්‍ෂේ', 'kshee', 'kshethraya'], ['ශ්‍රී', 'shrii', 'Sri Lanka'],
+          ['ශ්‍ර', 'shra', 'shramaya'], ['ශ්‍රේ', 'shree', 'shreshta'], ['ප්‍ර', 'pra', 'prashnaya'], ['ප්‍රා', 'praa', 'prathamika'],
+          ['ත්‍ර', 'thra', 'rathriya'], ['ත්‍රි', 'thri', 'thripitaka'], ['ක්‍ර', 'kra', 'kramaya'], ['ක්‍රී', 'krii', 'kreedawa'],
+          ['ග්‍ර', 'gra', 'gramiya'], ['බ්‍ර', 'bra', 'brahma'], ['ද්‍ර', 'dhra', 'dravya'], ['ද්‍ය', 'dhya', 'vaidya'],
+          ['ද්‍යා', 'dhyaa', 'vidyawa'], ['ධ්‍යා', 'Dhyaa', 'adhyapana'], ['න්‍ය', 'nya', 'anya'], ['න්‍යා', 'nyaa', 'nyaaya'],
+          ['ව්‍ය', 'vya', 'vyavastha'], ['ව්‍යා', 'vyaa', 'vyaparaya'], ['ත්‍ය', 'thya', 'sathyaya'], ['ජ්‍යෙ', 'jye', 'jyeshta'],
+          ['ශ්‍ය', 'shya', 'avashya'], ['ෂ්‍ය', 'Shya', 'shishyaya'], ['කෘ', 'kR', 'krushi'], ['පෘ', 'pR', 'pruthiviya'],
+          ['මෘ', 'mR', 'mrudukaanga'], ['වෘ', 'vR', 'vruthiya'], ['හෘ', 'hR', 'hrudaya'], ['ර්ය', 'rya', 'karyalaya'],
+          ['ද්ධ', 'ddha', 'buddhiya'], ['ත්ව', 'thva', 'thaththwaya'], ['ෂ්ඨ', 'ShTha', 'shreshta'], ['ස්ථ', 'sth', 'sthanaya'],
         ]);
 
         var phrases = [
@@ -781,7 +786,7 @@
           ['ශ්‍රී ලංකාව', 'shrii lankawa', 'Sri Lanka'],
           ['සමාවෙන්න', 'samaawenna', 'Excuse me / Sorry'],
           ['බොහෝම ස්තුතියි!', 'bohoma sthuthiyi', 'Thank you very much'],
-          ['සුභ නව වසරක්!', 'subha nawa wasarak', 'Happy New Year'],
+          ['සුබ නව වසරක් වේවා!', 'suba nawa wasarak', 'Happy New Year'],
           ['කොහොමද ඔයාට?', 'kohomada oyaata', 'How are you?'],
           ['තෙරුවන් සරණයි!', 'theruwan saranayi', 'Blessings'],
         ];
