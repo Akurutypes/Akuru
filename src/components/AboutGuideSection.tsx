@@ -85,7 +85,7 @@ export const AboutGuideSection: React.FC<AboutGuideSectionProps> = React.memo(({
     <section
       id="about"
       aria-label="About Akuru, Typing Guide, and FAQ"
-      className="flex flex-col gap-5 sm:gap-6 pt-2"
+      className="akuru-cv-section flex flex-col gap-5 sm:gap-6 pt-2"
     >
       {/* How to Use & Examples */}
       <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--shadow-card)]">

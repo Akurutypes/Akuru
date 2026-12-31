@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { AboutGuideSection } from './components/AboutGuideSection';
 import { ConverterWorkspace } from './components/ConverterWorkspace';
@@ -123,6 +123,7 @@ export default function App() {
   const translateTimerRef = useRef<number | null>(null);
   const persistTimerRef = useRef<number | null>(null);
   const draftSaveTimerRef = useRef<number | null>(null);
+  const drawerTimerRef = useRef<number | null>(null);
   const pendingDraftRef = useRef<{
     mode: ConverterMode;
     input: string;
@@ -205,6 +206,7 @@ export default function App() {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+      if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
     };
   }, []);
 
@@ -479,6 +481,18 @@ export default function App() {
       flushPendingDraft();
       const target = conversationsRef.current.find((c) => c.id === id);
       if (!target) return;
+      const isMobile = window.matchMedia('(max-width: 1023px)').matches;
+      if (isMobile) {
+        setMobileSidebarOpen(false);
+        if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
+        drawerTimerRef.current = window.setTimeout(() => {
+          drawerTimerRef.current = null;
+          startTransition(() => {
+            applyConversation(target);
+          });
+        }, 240);
+        return;
+      }
       applyConversation(target);
       setMobileSidebarOpen(false);
     },
@@ -639,7 +653,9 @@ export default function App() {
       if (target === 'converter') {
         scrollToElementIfNeeded('converter');
       } else {
-        setActiveTab(target);
+        startTransition(() => {
+          setActiveTab(target);
+        });
         scrollToElementIfNeeded('library');
       }
     },
@@ -648,21 +664,44 @@ export default function App() {
 
   const handleQuickJumpLibrary = useCallback(
     (tab: TabName, cat?: WordCategory) => {
-      setActiveTab(tab);
-      setActiveNav(tab);
-      if (cat) setWordCat(cat);
-      setMobileSidebarOpen(false);
+      const isMobile = window.matchMedia('(max-width: 1023px)').matches;
+      if (isMobile) {
+        setMobileSidebarOpen(false);
+        if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
+        drawerTimerRef.current = window.setTimeout(() => {
+          drawerTimerRef.current = null;
+          startTransition(() => {
+            setActiveTab(tab);
+            setActiveNav(tab);
+            if (cat) setWordCat(cat);
+          });
+          requestAnimationFrame(() => scrollToElementIfNeeded('library'));
+        }, 250);
+        return;
+      }
+      startTransition(() => {
+        setActiveTab(tab);
+        setActiveNav(tab);
+        if (cat) setWordCat(cat);
+      });
       scrollToElementIfNeeded('library');
     },
     [scrollToElementIfNeeded]
   );
 
-  const handleModeChange = (nextMode: ConverterMode) => {
-    setMode(nextMode);
-    modeRef.current = nextMode;
-    processInput(inputValue, nextMode);
-    if (nextMode === 'singlish') pulseOutput();
-  };
+  const handleModeChange = useCallback(
+    (nextMode: ConverterMode) => {
+      setMode(nextMode);
+      modeRef.current = nextMode;
+      requestAnimationFrame(() => {
+        startTransition(() => {
+          processInput(latestInputRef.current, nextMode);
+          if (nextMode === 'singlish') pulseOutput();
+        });
+      });
+    },
+    [processInput, pulseOutput]
+  );
 
   const handleApplySuggestion = (start: number, end: number, replacementKey: string) => {
     const after = inputValue.slice(end);
@@ -848,8 +887,15 @@ export default function App() {
     setExportOpen(true);
   }, [flushPendingDraft]);
   const handleLibraryTabChange = useCallback((tab: TabName) => {
-    setActiveTab(tab);
-    setActiveNav(tab);
+    startTransition(() => {
+      setActiveTab(tab);
+      setActiveNav(tab);
+    });
+  }, []);
+  const handleWordCatChange = useCallback((cat: WordCategory) => {
+    startTransition(() => {
+      setWordCat(cat);
+    });
   }, []);
   const handleLibraryItemTap = useCallback((str: string) => handleItemTap(str), [handleItemTap]);
 
@@ -972,7 +1018,7 @@ export default function App() {
             wordCat={wordCat}
             tapAction={tapAction}
             onTabChange={handleLibraryTabChange}
-            onWordCatChange={setWordCat}
+            onWordCatChange={handleWordCatChange}
             onTapActionChange={setTapAction}
             onItemTap={handleLibraryItemTap}
             onStartProgress={startProgress}

@@ -193,7 +193,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 role="tab"
                 aria-selected={mode === 'singlish'}
                 onClick={() => onModeChange('singlish')}
-                className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all duration-150 active:scale-95 whitespace-nowrap ${
+                className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
                   mode === 'singlish'
                     ? 'bg-[var(--orange)] text-[var(--orange-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -206,7 +206,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 role="tab"
                 aria-selected={mode === 'english'}
                 onClick={() => onModeChange('english')}
-                className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all duration-150 active:scale-95 whitespace-nowrap ${
+                className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
                   mode === 'english'
                     ? 'bg-[var(--orange)] text-[var(--orange-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -220,7 +220,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
               type="button"
               onPointerDown={spawnRipple}
               onClick={onTrySample}
-              className="akuru-ripple-host text-[12px] font-semibold text-[#a89bfa] hover:text-white bg-[#7b6cf6]/16 hover:bg-[#7b6cf6]/28 border border-[#7b6cf6]/28 px-3 py-1.5 rounded-full cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+              className="akuru-ripple-host text-[12px] font-semibold text-[#a89bfa] hover:text-white bg-[#7b6cf6]/16 hover:bg-[#7b6cf6]/28 border border-[#7b6cf6]/28 px-3 py-1.5 rounded-full cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap"
             >
               Try sample
             </button>
@@ -365,7 +365,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 type="button"
                 onPointerDown={spawnRipple}
                 onClick={handleCopy}
-                className={`akuru-ripple-host akuru-btn-shadow inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-semibold bg-[var(--orange)] text-[var(--orange-text)] cursor-pointer transition-all duration-150 hover:bg-[var(--orange-hover)] hover:-translate-y-px active:scale-95 whitespace-nowrap ${
+                className={`akuru-ripple-host akuru-btn-shadow inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-semibold bg-[var(--orange)] text-[var(--orange-text)] cursor-pointer transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--orange-hover)] md:hover:-translate-y-px active:scale-95 whitespace-nowrap ${
                   copiedDone ? 'akuru-btn-done' : ''
                 }`}
               >
@@ -385,7 +385,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 onClick={onDownloadSingle}
                 title="Download this draft as .txt"
                 aria-label="Download this draft as .txt"
-                className="akuru-ripple-host inline-flex items-center justify-center rounded-full w-9 h-9 bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-all hover:bg-[var(--btn-neutral-hover)] active:scale-90 shrink-0"
+                className="akuru-ripple-host inline-flex items-center justify-center rounded-full w-9 h-9 bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--btn-neutral-hover)] active:scale-90 shrink-0"
               >
                 <Download className="w-4 h-4" />
               </button>
@@ -395,7 +395,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                   type="button"
                   onPointerDown={spawnRipple}
                   onClick={onShare}
-                  className="akuru-ripple-host inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-all hover:bg-[var(--btn-neutral-hover)] active:scale-95 whitespace-nowrap"
+                  className="akuru-ripple-host inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--btn-neutral-hover)] active:scale-95 whitespace-nowrap"
                 >
                   <Share2 className="w-3.5 h-3.5 shrink-0" />
                   <span>Share</span>

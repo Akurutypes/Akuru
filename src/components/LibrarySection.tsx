@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CAT_ICONS,
   EMOJI_DATA_URL,
@@ -114,6 +114,13 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
   onNotify,
 }) => {
   const [wordSearch, setWordSearch] = useState('');
+  const [uiTab, setUiTab] = useState<TabName>(activeTab);
+  const [uiWordCat, setUiWordCat] = useState<WordCategory>(wordCat);
+  const [uiTapAction, setUiTapAction] = useState<TapAction>(tapAction);
+
+  useEffect(() => setUiTab(activeTab), [activeTab]);
+  useEffect(() => setUiWordCat(wordCat), [wordCat]);
+  useEffect(() => setUiTapAction(tapAction), [tapAction]);
 
   // Emoji state
   const [emojiGroups, setEmojiGroups] = useState<EmojiGroupMap>({});
@@ -137,14 +144,45 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
 
   const allEmojisFlat = useMemo(() => Object.values(emojiGroups).flat(), [emojiGroups]);
 
-  // Preserve outer window scroll strictly across any tab / sub-category switch
+  // Preserve outer window scroll strictly across any tab / sub-category switch (desktop only)
   const keepWindowScroll = (fn: () => void) => {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      fn();
+      return;
+    }
     const prevY = window.scrollY;
     fn();
     requestAnimationFrame(() => {
       if (Math.abs(window.scrollY - prevY) > 1) {
         window.scrollTo({ top: prevY, behavior: 'instant' as ScrollBehavior });
       }
+    });
+  };
+
+  const handleSelectTab = (tab: TabName) => {
+    setUiTab(tab);
+    keepWindowScroll(() => {
+      startTransition(() => {
+        onTabChange(tab);
+      });
+    });
+  };
+
+  const handleSelectWordCat = (cat: WordCategory) => {
+    setUiWordCat(cat);
+    keepWindowScroll(() => {
+      startTransition(() => {
+        onWordCatChange(cat);
+      });
+    });
+  };
+
+  const handleSelectTapAction = (action: TapAction) => {
+    setUiTapAction(action);
+    keepWindowScroll(() => {
+      startTransition(() => {
+        onTapActionChange(action);
+      });
     });
   };
 
@@ -297,9 +335,9 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
             |
           </span>
           <span className="text-[12.5px] text-[var(--text-muted)]">
-            {activeTab === 'words'
+            {uiTab === 'words'
               ? 'Hard words & conjuncts'
-              : activeTab === 'emoji'
+              : uiTab === 'emoji'
                 ? 'Offline-ready emoji keyboard'
                 : 'Singlish key guide'}
           </span>
@@ -311,9 +349,9 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
           <div className="inline-flex bg-[var(--surface)] border border-[var(--border)] p-0.5 rounded-full">
             <button
               type="button"
-              onClick={() => keepWindowScroll(() => onTapActionChange('copy'))}
-              className={`px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer transition-all whitespace-nowrap ${
-                tapAction === 'copy'
+              onClick={() => handleSelectTapAction('copy')}
+              className={`px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
+                uiTapAction === 'copy'
                   ? 'bg-[var(--orange)] text-[var(--orange-text)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
@@ -322,9 +360,9 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
             </button>
             <button
               type="button"
-              onClick={() => keepWindowScroll(() => onTapActionChange('add'))}
-              className={`px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer transition-all whitespace-nowrap ${
-                tapAction === 'add'
+              onClick={() => handleSelectTapAction('add')}
+              className={`px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
+                uiTapAction === 'add'
                   ? 'bg-[var(--orange)] text-[var(--orange-text)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
@@ -346,12 +384,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'words'}
+            aria-selected={uiTab === 'words'}
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={spawnRipple}
-            onClick={() => keepWindowScroll(() => onTabChange('words'))}
-            className={`akuru-ripple-host akuru-btn-press px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap ${
-              activeTab === 'words'
+            onClick={() => handleSelectTab('words')}
+            className={`akuru-ripple-host px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
+              uiTab === 'words'
                 ? 'bg-[var(--orange)] text-[var(--orange-text)]'
                 : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
             }`}
@@ -361,12 +399,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'emoji'}
+            aria-selected={uiTab === 'emoji'}
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={spawnRipple}
-            onClick={() => keepWindowScroll(() => onTabChange('emoji'))}
-            className={`akuru-ripple-host akuru-btn-press px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap ${
-              activeTab === 'emoji'
+            onClick={() => handleSelectTab('emoji')}
+            className={`akuru-ripple-host px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
+              uiTab === 'emoji'
                 ? 'bg-[#4bc3e8] text-[#0d1c24]'
                 : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
             }`}
@@ -381,12 +419,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'guide'}
+            aria-selected={uiTab === 'guide'}
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={spawnRipple}
-            onClick={() => keepWindowScroll(() => onTabChange('guide'))}
-            className={`akuru-ripple-host akuru-btn-press px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap ${
-              activeTab === 'guide'
+            onClick={() => handleSelectTab('guide')}
+            className={`akuru-ripple-host px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
+              uiTab === 'guide'
                 ? 'bg-[#7b6cf6] text-white'
                 : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
             }`}
@@ -412,9 +450,9 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                     key={cat.id}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => keepWindowScroll(() => onWordCatChange(cat.id))}
-                    className={`px-3 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer whitespace-nowrap transition-all duration-150 active:scale-95 ${
-                      wordCat === cat.id
+                    onClick={() => handleSelectWordCat(cat.id)}
+                    className={`px-3 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
+                      uiWordCat === cat.id
                         ? cat.activeClass
                         : 'bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
@@ -439,11 +477,11 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                   No matching letters found for “{wordQ}”.
                 </div>
               ) : (
-                <div className="thin-scroll grid grid-cols-[repeat(auto-fill,minmax(195px,1fr))] gap-2.5 max-h-[410px] overflow-y-auto px-0.5 pb-1.5">
+                <div className="thin-scroll grid grid-cols-[repeat(auto-fill,minmax(195px,1fr))] gap-2.5 md:max-h-[410px] md:overflow-y-auto px-0.5 pb-1.5">
                   {filteredHalKombu.map((g) => (
                     <div
                       key={g.title}
-                      className="bg-[var(--surface-soft)] border border-[var(--border)] rounded-[16px] p-3 flex flex-col gap-2 transition-colors hover:border-[var(--orange)]/50"
+                      className="bg-[var(--surface-soft)] border border-[var(--border)] rounded-[16px] p-3 flex flex-col gap-2 md:transition-colors md:hover:border-[var(--orange)]/50"
                     >
                       <div className="font-mono-tabular text-[11px] font-semibold text-[var(--text-muted)]">
                         <span className="font-si">{g.title}</span>
@@ -456,7 +494,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                             onMouseDown={(e) => e.preventDefault()}
                             onPointerDown={spawnRipple}
                             onClick={() => keepWindowScroll(() => onItemTap(ch, false))}
-                            className="akuru-ripple-host flex-1 min-w-[46px] rounded-[11px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] pt-[7px] pb-[5px] px-1 font-si text-[21px] leading-tight cursor-pointer flex flex-col items-center transition-all duration-150 hover:bg-[var(--accent-soft)] hover:border-[var(--orange)] active:scale-90"
+                            className="akuru-ripple-host flex-1 min-w-[46px] rounded-[11px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] pt-[7px] pb-[5px] px-1 font-si text-[21px] leading-tight cursor-pointer flex flex-col items-center transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--accent-soft)] md:hover:border-[var(--orange)] active:scale-90"
                           >
                             <span>{ch}</span>
                             <small className="font-mono-tabular text-[9px] text-[var(--text-muted)] mt-0.5">
@@ -474,7 +512,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                 No matching items found for “{wordQ}”.
               </div>
             ) : (
-              <div className="thin-scroll flex flex-wrap gap-2.5 max-h-[390px] overflow-y-auto px-0.5 pb-1.5 content-start">
+              <div className="thin-scroll flex flex-wrap gap-2.5 md:max-h-[390px] md:overflow-y-auto px-0.5 pb-1.5 content-start">
                 {filteredWords.map(([text, hint]) => (
                   <button
                     key={`${text}-${hint}`}
@@ -482,7 +520,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                     onMouseDown={(e) => e.preventDefault()}
                     onPointerDown={spawnRipple}
                     onClick={() => keepWindowScroll(() => onItemTap(text, false))}
-                    className={`akuru-ripple-host rounded-[14px] border border-[var(--border)] bg-[var(--chip-bg)] text-[var(--text)] font-si font-medium leading-tight cursor-pointer inline-flex flex-col items-center transition-all duration-150 hover:bg-[var(--chip-hover)] hover:border-[var(--orange)] hover:-translate-y-0.5 active:scale-92 ${
+                    className={`akuru-ripple-host rounded-[14px] border border-[var(--border)] bg-[var(--chip-bg)] text-[var(--text)] font-si font-medium leading-tight cursor-pointer inline-flex flex-col items-center transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--chip-hover)] md:hover:border-[var(--orange)] md:hover:-translate-y-0.5 active:scale-92 ${
                       wordCat === 'letters'
                         ? 'min-w-[62px] pt-2.5 pb-[7px] px-2.5 text-[22px]'
                         : 'py-2.5 px-4 text-[16px]'
@@ -555,7 +593,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                       if (emojiScrollRef.current) emojiScrollRef.current.scrollTop = 0;
                     })
                   }
-                  className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 ${
+                  className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-[background-color,color,transform] duration-150 active:scale-95 ${
                     activeEmojiCat === name && !emojiQ
                       ? 'bg-[#4bc3e8] text-[#0d1c24]'
                       : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'

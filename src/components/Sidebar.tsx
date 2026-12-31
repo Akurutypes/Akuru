@@ -49,6 +49,97 @@ function formatShortTime(ts: number): string {
   return `${diffDay}d ago`;
 }
 
+interface RenameInlineFormProps {
+  initialTitle: string;
+  onCommit: (value: string) => void;
+  onCancel: () => void;
+}
+
+const RenameInlineForm: React.FC<RenameInlineFormProps> = ({
+  initialTitle,
+  onCommit,
+  onCancel,
+}) => {
+  const [val, setVal] = useState(initialTitle);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const readyToBlurRef = useRef(false);
+
+  useEffect(() => {
+    let rafId = 0;
+    let timerId = 0;
+    rafId = requestAnimationFrame(() => {
+      timerId = window.setTimeout(() => {
+        const el = inputRef.current;
+        if (!el) return;
+        try {
+          el.focus({ preventScroll: true });
+        } catch {
+          el.focus();
+        }
+        el.select();
+        readyToBlurRef.current = true;
+      }, 60);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, []);
+
+  return (
+    <div className="akuru-inline-in flex items-center gap-1.5">
+      <input
+        ref={inputRef}
+        type="text"
+        maxLength={48}
+        value={val}
+        aria-label="Rename draft"
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setVal(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onCommit(val);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            onCancel();
+          }
+        }}
+        onBlur={() => {
+          if (readyToBlurRef.current) onCommit(val);
+        }}
+        className="flex-1 min-w-0 rounded-lg border border-[var(--orange)] bg-[var(--surface-soft)] text-[var(--text)] px-2.5 py-1.5 font-si text-[16px] sm:text-[13px] outline-none"
+      />
+      <button
+        type="button"
+        title="Save"
+        aria-label="Save name"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onCommit(val);
+        }}
+        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center bg-[var(--emerald)] text-[#0d1c14] cursor-pointer shrink-0 active:scale-90 transition-transform duration-100"
+      >
+        <Check className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        title="Cancel"
+        aria-label="Cancel rename"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        }}
+        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center bg-[var(--btn-neutral)] text-[var(--text-muted)] cursor-pointer shrink-0 active:scale-90 transition-transform duration-100"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+};
+
 export const Sidebar: React.FC<SidebarProps> = React.memo(({
   conversations,
   activeConvId,
@@ -67,19 +158,10 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
 }) => {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draftTitle, setDraftTitle] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const clearTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
-  const renameInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (editingId && renameInputRef.current) {
-      renameInputRef.current.focus();
-      renameInputRef.current.select();
-    }
-  }, [editingId]);
 
   useEffect(() => {
     return () => {
@@ -107,13 +189,11 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   const startRename = (conv: Conversation, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setEditingId(conv.id);
-    setDraftTitle(conv.title);
   };
 
-  const commitRename = (id: string) => {
-    if (editingId !== id) return;
-    setEditingId(null);
-    onRenameConversation(id, draftTitle);
+  const commitRename = (id: string, nextTitle: string) => {
+    setEditingId((curr) => (curr === id ? null : curr));
+    onRenameConversation(id, nextTitle);
   };
 
   const cancelRename = () => {
@@ -147,7 +227,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
       <div
         onClick={onCloseMobile}
         aria-hidden={!mobileOpen}
-        className={`fixed inset-0 z-40 bg-black/65 md:backdrop-blur-[3px] transition-opacity duration-200 lg:hidden ${
+        className={`fixed inset-0 z-40 bg-black/65 md:backdrop-blur-[3px] will-change-[opacity] transition-opacity duration-200 ease-out lg:hidden ${
           mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />
@@ -245,54 +325,11 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                             }`}
                           >
                             {isEditing ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  ref={renameInputRef}
-                                  type="text"
-                                  maxLength={48}
-                                  value={draftTitle}
-                                  aria-label="Rename draft"
-                                  onClick={(e) => e.stopPropagation()}
-                                  onChange={(e) => setDraftTitle(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      commitRename(c.id);
-                                    } else if (e.key === 'Escape') {
-                                      e.preventDefault();
-                                      cancelRename();
-                                    }
-                                  }}
-                                  onBlur={() => commitRename(c.id)}
-                                  className="flex-1 min-w-0 rounded-lg border border-[var(--orange)] bg-[var(--surface-soft)] text-[var(--text)] px-2.5 py-1.5 font-si text-[13px] outline-none"
-                                />
-                                <button
-                                  type="button"
-                                  title="Save"
-                                  aria-label="Save name"
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    commitRename(c.id);
-                                  }}
-                                  className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-[var(--emerald)] text-[#0d1c14] cursor-pointer shrink-0"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Cancel"
-                                  aria-label="Cancel rename"
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    cancelRename();
-                                  }}
-                                  className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-[var(--btn-neutral)] text-[var(--text-muted)] cursor-pointer shrink-0"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                              <RenameInlineForm
+                                initialTitle={c.title}
+                                onCommit={(val) => commitRename(c.id, val)}
+                                onCancel={cancelRename}
+                              />
                             ) : (
                               <div className="flex items-center gap-2.5">
                                 {/* Frosted circular quick-copy action (echoes MOVEA play circle) */}
@@ -373,49 +410,43 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onQuickJumpLibrary('words', 'letters')}
-                className="akuru-ripple-host akuru-btn-press px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#7b6cf6] text-white cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#7b6cf6] text-white cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
               >
                 Letters
               </button>
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onQuickJumpLibrary('words', 'halKombu')}
-                className="akuru-ripple-host akuru-btn-press px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#f17c4c] text-[#181210] cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#f17c4c] text-[#181210] cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
               >
                 Hal &amp; Kombu
               </button>
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onQuickJumpLibrary('words', 'words')}
-                className="akuru-ripple-host akuru-btn-press px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#9677f2] text-white cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#9677f2] text-white cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
               >
                 Tricky Words
               </button>
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onQuickJumpLibrary('words', 'phrases')}
-                className="akuru-ripple-host akuru-btn-press px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#ec7d56] text-[#181210] cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#ec7d56] text-[#181210] cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
               >
                 Greetings
               </button>
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onQuickJumpLibrary('emoji')}
-                className="akuru-ripple-host akuru-btn-press px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#4bc3e8] text-[#0d1c24] cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#4bc3e8] text-[#0d1c24] cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
               >
                 Emojis
               </button>
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onQuickJumpLibrary('guide')}
-                className="akuru-ripple-host akuru-btn-press px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] cursor-pointer hover:text-[var(--text)] whitespace-nowrap"
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] cursor-pointer hover:text-[var(--text)] whitespace-nowrap transition-transform duration-100 active:scale-95"
               >
                 Key Guide
               </button>
