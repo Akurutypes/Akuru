@@ -262,6 +262,7 @@ export const AboutGuideSection: React.FC<AboutGuideSectionProps> = React.memo(({
                 src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_11.51.50_PM_0510d58b.jpeg"
                 alt="Madhuka Premathilaka, creator of Akuru"
                 loading="lazy"
+                decoding="async"
                 className="w-16 h-16 rounded-full object-cover object-center border-2 border-[var(--orange)]/70 shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
               />
               <div className="min-w-0">

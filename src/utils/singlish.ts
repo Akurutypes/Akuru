@@ -56,7 +56,15 @@ const QUICK_WORDS: Record<string, string> = {
   subha: 'සුබ',
 };
 
-const isVowelAt = (s: string, i: number) => VOWELS.some(([k]) => s.startsWith(k, i));
+const NO_RAKARANSAYA = new Set(['r', 'y', 'w', 'v', 'h', 'L', 'ksh']);
+const NO_YANSAYA = new Set(['y', 'h', 'gn', 'ny', 'kn']);
+
+function isVowelAt(s: string, i: number): boolean {
+  for (let idx = 0; idx < VOWELS.length; idx++) {
+    if (s.startsWith(VOWELS[idx][0], i)) return true;
+  }
+  return false;
+}
 
 function convertWord(word: string): string {
   const lower = word.toLowerCase();
@@ -99,10 +107,10 @@ function convertWord(word: string): string {
       i += ck.length;
       let cluster = cv;
 
-      if (word[i] === 'r' && !['r', 'y', 'w', 'v', 'h', 'L', 'ksh'].includes(ck)) {
+      if (word[i] === 'r' && !NO_RAKARANSAYA.has(ck)) {
         cluster += '\u0DCA\u200D\u0DBB';
         i++;
-      } else if (word[i] === 'y' && !['y', 'h', 'gn', 'ny', 'kn'].includes(ck)) {
+      } else if (word[i] === 'y' && !NO_YANSAYA.has(ck)) {
         cluster += '\u0DCA\u200D\u0DBA';
         i++;
       }
@@ -143,6 +151,7 @@ function convertWord(word: string): string {
 }
 
 export function singlishToSinhala(text: string): string {
+  if (!text) return '';
   return text.replace(/[A-Za-z\\]+/g, convertWord);
 }
 

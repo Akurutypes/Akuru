@@ -10,7 +10,7 @@ interface LegalModalProps {
   onNotify: (msg: string) => void;
 }
 
-export const LegalModal: React.FC<LegalModalProps> = ({
+export const LegalModal: React.FC<LegalModalProps> = React.memo(({
   open,
   initialTab,
   onClose,
@@ -50,24 +50,19 @@ export const LegalModal: React.FC<LegalModalProps> = ({
     timerRef.current = window.setTimeout(() => setCopied(false), 1400);
   };
 
+  if (!open) return null;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="legalModalTitle"
-      aria-hidden={!open}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`fixed inset-0 z-70 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200 ${
-        open ? 'opacity-100 pointer-events-auto visible' : 'opacity-0 pointer-events-none invisible'
-      }`}
+      className="fixed inset-0 z-70 bg-black/75 md:bg-black/65 md:backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div
-        className={`w-full max-w-[620px] max-h-[88dvh] bg-[var(--surface)] border border-[var(--border-strong)] rounded-[22px] shadow-[0_24px_64px_rgba(0,0,0,0.5)] p-5 flex flex-col gap-4 transition-all duration-250 ${
-          open ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-4 scale-95 opacity-0'
-        }`}
-      >
+      <div className="w-full max-w-[620px] max-h-[88dvh] bg-[var(--surface)] border border-[var(--border-strong)] rounded-[22px] shadow-[0_14px_40px_rgba(0,0,0,0.45)] p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-[11px] bg-[var(--accent-soft)] text-[var(--orange)] flex items-center justify-center shrink-0">
@@ -172,4 +167,5 @@ export const LegalModal: React.FC<LegalModalProps> = ({
       </div>
     </div>
   );
-};
+});
+LegalModal.displayName = 'LegalModal';

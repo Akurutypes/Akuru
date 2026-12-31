@@ -162,7 +162,13 @@ export async function copyToClipboard(str: string): Promise<boolean> {
   return ok;
 }
 
+const isTouchOrMobile = (): boolean =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(max-width: 767px)').matches ||
+    window.matchMedia('(pointer: coarse)').matches);
+
 export function spawnRipple(e: React.PointerEvent<HTMLElement>): void {
+  if (isTouchOrMobile()) return;
   const target = e.currentTarget;
   const rect = target.getBoundingClientRect();
   const size = Math.max(rect.width, rect.height);
@@ -173,7 +179,7 @@ export function spawnRipple(e: React.PointerEvent<HTMLElement>): void {
   wave.style.left = `${e.clientX - rect.left - size / 2}px`;
   wave.style.top = `${e.clientY - rect.top - size / 2}px`;
   target.appendChild(wave);
-  wave.addEventListener('animationend', () => wave.remove());
+  wave.addEventListener('animationend', () => wave.remove(), { once: true });
   setTimeout(() => wave.remove(), 600);
 }
 

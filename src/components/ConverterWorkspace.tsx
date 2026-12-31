@@ -76,9 +76,11 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
     return () => mq.removeEventListener?.('change', sync);
   }, []);
 
-  useEffect(() => {
-    setCursorPos((prev) => Math.min(prev, inputValue.length));
-  }, [inputValue.length]);
+  const handleTrackInputCursor = (el: HTMLTextAreaElement) => {
+    const nextPos = el.selectionStart ?? el.value.length;
+    setCursorPos((prev) => (prev === nextPos ? prev : nextPos));
+    onRecordSelection('input', el);
+  };
 
   useEffect(() => {
     if (pulseSeq === 0 || isMobileRef.current) return;
@@ -117,11 +119,6 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
     if (!activeWord) return [];
     return getSinglishSuggestions(activeWord.word, 6);
   }, [activeWord]);
-
-  const handleTrackInputCursor = (el: HTMLTextAreaElement) => {
-    setCursorPos(el.selectionStart ?? el.value.length);
-    onRecordSelection('input', el);
-  };
 
   const handleSelectSuggestion = (s: SinglishSuggestion) => {
     if (!activeWord) return;
@@ -233,7 +230,10 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
             ref={inputRef}
             value={inputValue}
             onChange={(e) => {
-              setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+              setCursorPos((prev) => {
+                const nextPos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+                return prev === nextPos ? prev : nextPos;
+              });
               onRecordSelection('input', e.currentTarget);
               triggerTypingPulse();
               onInputChange(e.target.value);

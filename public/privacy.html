@@ -108,10 +108,15 @@
         position: sticky;
         top: 0;
         z-index: 20;
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        background: var(--bg);
         border-bottom: 1px solid var(--border);
+      }
+      @media (min-width: 768px) {
+        .topbar {
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          background: color-mix(in srgb, var(--bg) 82%, transparent);
+        }
       }
 
       .topbar-inner {

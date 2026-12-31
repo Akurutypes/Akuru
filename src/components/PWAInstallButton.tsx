@@ -15,8 +15,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
 
   const baseClass =
     variant === 'sidebar'
-      ? 'akuru-ripple-host w-full h-8 rounded-full border border-[var(--border)] bg-[var(--accent-soft)] text-[var(--orange)] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 hover:brightness-110 active:scale-95 whitespace-nowrap'
-      : 'akuru-ripple-host h-9 px-3.5 rounded-full border border-[var(--orange)]/35 bg-[var(--accent-soft)] text-[var(--orange)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-all duration-150 hover:brightness-110 active:scale-95 whitespace-nowrap';
+      ? 'akuru-ripple-host w-full h-8 rounded-full border border-[var(--border)] bg-[var(--accent-soft)] text-[var(--orange)] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-transform duration-150 active:scale-95 whitespace-nowrap'
+      : 'akuru-ripple-host h-9 px-3.5 rounded-full border border-[var(--orange)]/35 bg-[var(--accent-soft)] text-[var(--orange)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-transform duration-150 active:scale-95 whitespace-nowrap';
 
   if (isInstallable) {
     return (
@@ -48,9 +48,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowIOSGuide(false);
             }}
-            className="fixed inset-0 z-70 bg-[#0c0e14]/55 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-70 bg-[#0c0e14]/70 md:bg-[#0c0e14]/55 md:backdrop-blur-sm flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-sm rounded-[20px] bg-[var(--surface)] border border-[var(--border)] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.35)] flex flex-col gap-3">
+            <div className="w-full max-w-sm rounded-[20px] bg-[var(--surface)] border border-[var(--border)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.35)] flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-brand text-[17px] font-bold text-[var(--text)]">
                   Install Akuru

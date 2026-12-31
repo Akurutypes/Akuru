@@ -238,7 +238,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                               if (!isEditing) onSelectConversation(c.id);
                             }}
                             style={{ animationDelay: `${Math.min(idx * 35, 180)}ms` }}
-                            className={`akuru-draft-enter group rounded-[16px] border p-2.5 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${cardBg} ${
+                            className={`akuru-draft-enter group rounded-[16px] border p-2.5 cursor-pointer transition-[border-color,transform] duration-150 md:hover:-translate-y-0.5 active:scale-[0.98] ${cardBg} ${
                               isActive
                                 ? 'border-[var(--orange)]/70 shadow-[0_0_0_1px_rgba(241,124,76,0.28)]'
                                 : 'border-[var(--border)] hover:border-[var(--border-strong)]'

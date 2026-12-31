@@ -1067,7 +1067,7 @@ export default function App() {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed left-1/2 z-75 px-5 py-2.5 rounded-full bg-[#191b22] text-[#f4f5f7] border border-[#f17c4c]/70 font-si text-[13.5px] font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.48)] pointer-events-none whitespace-nowrap transition-all duration-250 ${
+        className={`fixed left-1/2 z-75 px-5 py-2.5 rounded-full bg-[#191b22] text-[#f4f5f7] border border-[#f17c4c]/70 font-si text-[13.5px] font-semibold shadow-[0_10px_24px_rgba(0,0,0,0.42)] pointer-events-none whitespace-nowrap transition-[opacity,transform] duration-200 will-change-[opacity,transform] ${
           showConsentBanner ? 'bottom-[120px] md:bottom-[92px]' : 'bottom-6'
         } ${
           toastVisible

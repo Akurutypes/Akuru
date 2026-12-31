@@ -109,6 +109,14 @@
     transition: background 0.28s var(--ease-spring), color 0.24s ease;
   }
 
+  button,
+  a,
+  input,
+  textarea,
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
@@ -430,13 +438,24 @@
     bottom: 0;
     height: 100dvh;
     margin-left: 0 !important;
-    transform: translateX(-100%);
+    transform: translate3d(-100%, 0, 0);
+    visibility: hidden;
+    will-change: transform;
+    contain: layout style paint;
+    transition:
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.24s;
   }
   .akuru-sidebar-wrap.mobile-open {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
+    visibility: visible;
+    transition:
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
   }
   .akuru-sidebar {
-    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.48);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    transition: none;
   }
 }
 
@@ -466,6 +485,8 @@
 .thin-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pt-safe {
@@ -617,31 +638,72 @@
 
 @media (max-width: 767px) {
   :root {
-    --nav-bg: rgba(23, 24, 28, 0.97);
-    --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.28);
+    --nav-bg: rgba(23, 24, 28, 0.98);
+    --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.22);
+    --shadow-soft: none;
+    --shadow-btn: none;
   }
   [data-theme="light"] {
-    --nav-bg: rgba(244, 243, 239, 0.97);
-    --shadow-card: 0 6px 16px rgba(24, 25, 32, 0.06);
+    --nav-bg: rgba(244, 243, 239, 0.98);
+    --shadow-card: 0 2px 8px rgba(24, 25, 32, 0.06);
+  }
+  body {
+    transition: none;
+  }
+  .akuru-card {
+    transition: none;
+    box-shadow: var(--shadow-card);
+  }
+  .akuru-input-box,
+  .akuru-lcd,
+  .akuru-soft-shadow {
+    box-shadow: none;
+    transition: border-color 0.14s ease;
+  }
+  .akuru-input-box:focus,
+  .akuru-lcd:focus {
+    box-shadow: 0 0 0 2px var(--accent-soft);
   }
   .akuru-input-box.typing-pulse,
   .akuru-lcd.pulse,
   .akuru-count-tick,
   .akuru-chip-enter,
   .akuru-draft-enter,
+  .akuru-tab-panel,
+  .akuru-wave-in,
   .owl-idle,
-  .owl-eye {
+  .owl-eye,
+  .emoji-skel {
     animation: none !important;
+  }
+  .emoji-skel {
+    background: var(--shimmer-base);
   }
   .akuru-hero-banner {
     animation: none;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+    background: linear-gradient(125deg, #21222b 0%, #191a21 62%, #241d1b 100%);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
   }
   [data-theme="light"] .akuru-hero-banner {
-    box-shadow: 0 6px 16px rgba(24, 25, 32, 0.1);
+    background: linear-gradient(125deg, #252630 0%, #1e2029 62%, #2b221e 100%);
+    box-shadow: 0 4px 12px rgba(24, 25, 32, 0.1);
+  }
+  .akuru-draft-card-0,
+  .akuru-draft-card-1,
+  .akuru-draft-card-2 {
+    background: var(--surface);
+  }
+  .akuru-btn-press {
+    transition: transform 0.1s ease-out, background-color 0.12s ease;
   }
   .akuru-btn-press:hover {
     transform: none;
+  }
+  .owl-chat-enter {
+    animation: owlChatIn 0.18s ease-out;
+  }
+  .owl-msg-enter {
+    animation: none;
   }
 }
 
