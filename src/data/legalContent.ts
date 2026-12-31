@@ -120,6 +120,10 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: '3. Icons & UI Framework',
         body: 'Built with React, Vite, Tailwind CSS, and Lucide icons. Offline support powered by vite-plugin-pwa and Workbox.',
       },
+      {
+        heading: '4. Development & Technical Assistance',
+        body: 'Special thanks to our AI development assistant for helping design, optimize, debug, and polish Akuru alongside Madhuka Premathilaka.',
+      },
     ],
   },
 ];

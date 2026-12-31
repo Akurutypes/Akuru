@@ -615,6 +615,36 @@
   animation: owlMsgIn 0.24s var(--ease-spring) backwards;
 }
 
+@media (max-width: 767px) {
+  :root {
+    --nav-bg: rgba(23, 24, 28, 0.97);
+    --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.28);
+  }
+  [data-theme="light"] {
+    --nav-bg: rgba(244, 243, 239, 0.97);
+    --shadow-card: 0 6px 16px rgba(24, 25, 32, 0.06);
+  }
+  .akuru-input-box.typing-pulse,
+  .akuru-lcd.pulse,
+  .akuru-count-tick,
+  .akuru-chip-enter,
+  .akuru-draft-enter,
+  .owl-idle,
+  .owl-eye {
+    animation: none !important;
+  }
+  .akuru-hero-banner {
+    animation: none;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+  }
+  [data-theme="light"] .akuru-hero-banner {
+    box-shadow: 0 6px 16px rgba(24, 25, 32, 0.1);
+  }
+  .akuru-btn-press:hover {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

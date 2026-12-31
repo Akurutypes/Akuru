@@ -78,7 +78,7 @@ interface AboutGuideSectionProps {
   onOpenPrivacyModal: () => void;
 }
 
-export const AboutGuideSection: React.FC<AboutGuideSectionProps> = ({ onOpenPrivacyModal }) => {
+export const AboutGuideSection: React.FC<AboutGuideSectionProps> = React.memo(({ onOpenPrivacyModal }) => {
   const [openFaq, setOpenFaq] = useState<number>(0);
 
   return (
@@ -323,4 +323,5 @@ export const AboutGuideSection: React.FC<AboutGuideSectionProps> = ({ onOpenPriv
       </div>
     </section>
   );
-};
+});
+AboutGuideSection.displayName = 'AboutGuideSection';

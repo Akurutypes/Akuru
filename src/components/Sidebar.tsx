@@ -49,7 +49,7 @@ function formatShortTime(ts: number): string {
   return `${diffDay}d ago`;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
+export const Sidebar: React.FC<SidebarProps> = React.memo(({
   conversations,
   activeConvId,
   desktopCollapsed,
@@ -147,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div
         onClick={onCloseMobile}
         aria-hidden={!mobileOpen}
-        className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-[3px] transition-opacity duration-200 lg:hidden ${
+        className={`fixed inset-0 z-40 bg-black/65 md:backdrop-blur-[3px] transition-opacity duration-200 lg:hidden ${
           mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />
@@ -205,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search drafts…"
-                className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] py-2 pl-9 pr-3 text-[12.5px] outline-none transition-all focus:border-[var(--orange)] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
+                className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] py-2 pl-9 pr-3 text-[16px] sm:text-[12.5px] outline-none transition-all focus:border-[var(--orange)] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
               />
             </div>
 
@@ -463,4 +463,5 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
     </>
   );
-};
+});
+Sidebar.displayName = 'Sidebar';

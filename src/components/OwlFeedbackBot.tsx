@@ -293,7 +293,7 @@ const CuteOwlSvg: React.FC<CuteOwlSvgProps> = ({
   </svg>
 );
 
-export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, onNotify }) => {
+export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifted = false, onNotify }) => {
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<ChatStage>('menu');
   const [kind, setKind] = useState<FeedbackKind>('rate');
@@ -318,6 +318,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
   const [happy, setHappy] = useState(false);
   const [burst, setBurst] = useState<{ id: number; text: string } | null>(null);
   const [showPeekBubble, setShowPeekBubble] = useState(false);
+  const [mobileTyping, setMobileTyping] = useState(false);
 
   const hopTimerRef = useRef<number | null>(null);
   const happyTimerRef = useRef<number | null>(null);
@@ -342,6 +343,32 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
       chatEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, [messages, stage, open]);
+
+  useEffect(() => {
+    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const isConverterField = (target: EventTarget | null) =>
+      target instanceof HTMLTextAreaElement && Boolean(target.closest('#converter'));
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (isMobile() && isConverterField(e.target)) {
+        setMobileTyping(true);
+      }
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (isConverterField(e.target)) {
+        window.setTimeout(() => {
+          const active = document.activeElement;
+          if (!isConverterField(active)) setMobileTyping(false);
+        }, 120);
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -544,16 +571,20 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
     ? 'bottom-[138px] md:bottom-[104px]'
     : 'bottom-[max(18px,env(safe-area-inset-bottom))]';
 
+  const hideForMobileTyping = mobileTyping && !open;
+
   return (
     <div
-      className={`fixed right-4 sm:right-5 z-55 flex flex-col items-end gap-3 transition-[bottom] duration-300 ${positionClass}`}
+      className={`fixed right-3 sm:right-5 z-55 flex flex-col items-end gap-3 transition-[bottom,opacity,transform] duration-200 ${positionClass} ${
+        hideForMobileTyping ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'
+      }`}
     >
       {/* Chat Card */}
       {open && (
         <div
           role="dialog"
           aria-label="Akuru Owl feedback chat"
-          className="owl-chat-enter w-[calc(100vw-32px)] max-w-[356px] max-h-[min(520px,74dvh)] rounded-[24px] border border-[var(--border-strong)] bg-[var(--surface)]/98 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.52)] flex flex-col overflow-hidden"
+          className="owl-chat-enter w-[calc(100vw-24px)] max-w-[356px] max-h-[min(520px,74dvh)] rounded-[24px] border border-[var(--border-strong)] bg-[var(--surface)] md:bg-[var(--surface)]/98 md:backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.46)] flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-[var(--border)] bg-[var(--surface-soft)]/70 flex items-center justify-between gap-2">
@@ -824,7 +855,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
                     ? 'Optional comment (or hit Send Rating)...'
                     : 'Type your idea or feedback...'
                 }
-                className="w-full resize-none rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[13px] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--orange)] disabled:opacity-60"
+                className="w-full resize-none rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[16px] sm:text-[13px] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--orange)] disabled:opacity-60"
               />
               <div className="flex items-center justify-between gap-2">
                 <button
@@ -871,7 +902,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
           <button
             type="button"
             onClick={handleToggleOpen}
-            className="owl-msg-enter hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 py-2 text-[12.5px] font-semibold text-[var(--text)] shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer hover:border-[var(--orange)] transition-colors whitespace-nowrap"
+            className="owl-msg-enter hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)]/95 md:backdrop-blur-md px-3.5 py-2 text-[12.5px] font-semibold text-[var(--text)] shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer hover:border-[var(--orange)] transition-colors whitespace-nowrap"
           >
             <span>Rate or share ideas!</span>
           </button>
@@ -883,7 +914,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
           aria-expanded={open}
           aria-label={open ? 'Close Akuru Owl feedback chat' : 'Open Akuru Owl feedback chat'}
           title="Rate Akuru or share ideas"
-          className="owl-trigger relative w-[62px] h-[62px] rounded-full border-2 border-[var(--orange)]/80 bg-[var(--surface)] shadow-[0_14px_34px_rgba(0,0,0,0.46)] flex items-center justify-center cursor-pointer transition-transform duration-200 hover:scale-108 active:scale-92 focus:outline-none focus:ring-3 focus:ring-[var(--accent-soft)]"
+          className="owl-trigger relative w-[52px] h-[52px] sm:w-[62px] sm:h-[62px] rounded-full border-2 border-[var(--orange)]/80 bg-[var(--surface)] shadow-[0_10px_26px_rgba(0,0,0,0.42)] sm:shadow-[0_14px_34px_rgba(0,0,0,0.46)] flex items-center justify-center cursor-pointer transition-transform duration-200 hover:scale-108 active:scale-92 focus:outline-none focus:ring-3 focus:ring-[var(--accent-soft)]"
         >
           {/* Floating chirp/sparkle burst on click */}
           {burst && (
@@ -895,17 +926,23 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = ({ lifted = false, 
             </span>
           )}
 
-          <CuteOwlSvg size={48} hopping={hopping} happy={happy} />
+          <CuteOwlSvg
+            size={48}
+            hopping={hopping}
+            happy={happy}
+            className="w-10 h-10 sm:w-12 sm:h-12"
+          />
 
           {/* Tiny unread/saved dot */}
           {!open && (
             <span
               aria-hidden="true"
-              className="w-3.5 h-3.5 rounded-full bg-[var(--orange)] border-2 border-[var(--surface)] absolute -top-0.5 -right-0.5"
+              className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-[var(--orange)] border-2 border-[var(--surface)] absolute -top-0.5 -right-0.5"
             />
           )}
         </button>
       </div>
     </div>
   );
-};
+});
+OwlFeedbackBot.displayName = 'OwlFeedbackBot';

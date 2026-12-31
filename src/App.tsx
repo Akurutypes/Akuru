@@ -99,6 +99,15 @@ export default function App() {
     output: { start: outputValue.length, end: outputValue.length },
   });
   const translateTimerRef = useRef<number | null>(null);
+  const persistTimerRef = useRef<number | null>(null);
+  const draftSaveTimerRef = useRef<number | null>(null);
+  const pendingDraftRef = useRef<{
+    mode: ConverterMode;
+    input: string;
+    output: string;
+    convId: string;
+  } | null>(null);
+  const conversationsRef = useRef<Conversation[]>(conversations);
   const modeRef = useRef<ConverterMode>(mode);
   const latestInputRef = useRef<string>(inputValue);
   const latestOutputRef = useRef<string>(outputValue);
@@ -136,7 +145,12 @@ export default function App() {
   }, [fontSize]);
 
   useEffect(() => {
-    persistConversations(conversations);
+    conversationsRef.current = conversations;
+    if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null;
+      persistConversations(conversationsRef.current);
+    }, 500);
   }, [conversations]);
 
   const showToast = useCallback((msg: string) => {
@@ -172,7 +186,7 @@ export default function App() {
     };
   }, []);
 
-  const saveDraft = useCallback(
+  const commitDraft = useCallback(
     (nextMode: ConverterMode, nextInput: string, nextOutput: string, targetId?: string) => {
       const id = targetId || activeConvIdRef.current;
       setConversations((prev) => {
@@ -191,6 +205,93 @@ export default function App() {
     },
     []
   );
+
+  const flushPendingDraft = useCallback(() => {
+    if (draftSaveTimerRef.current) {
+      window.clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+    const pending = pendingDraftRef.current;
+    if (!pending) return;
+    pendingDraftRef.current = null;
+    commitDraft(pending.mode, pending.input, pending.output, pending.convId);
+  }, [commitDraft]);
+
+  const saveDraft = useCallback(
+    (nextMode: ConverterMode, nextInput: string, nextOutput: string, targetId?: string) => {
+      if (draftSaveTimerRef.current) {
+        window.clearTimeout(draftSaveTimerRef.current);
+        draftSaveTimerRef.current = null;
+      }
+      pendingDraftRef.current = null;
+      commitDraft(nextMode, nextInput, nextOutput, targetId);
+    },
+    [commitDraft]
+  );
+
+  const scheduleSaveDraft = useCallback(
+    (nextMode: ConverterMode, nextInput: string, nextOutput: string, targetId?: string) => {
+      pendingDraftRef.current = {
+        mode: nextMode,
+        input: nextInput,
+        output: nextOutput,
+        convId: targetId || activeConvIdRef.current,
+      };
+      if (draftSaveTimerRef.current) window.clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = window.setTimeout(() => {
+        draftSaveTimerRef.current = null;
+        const pending = pendingDraftRef.current;
+        if (!pending) return;
+        pendingDraftRef.current = null;
+        commitDraft(pending.mode, pending.input, pending.output, pending.convId);
+      }, 380);
+    },
+    [commitDraft]
+  );
+
+  useEffect(() => {
+    const flushToStorage = () => {
+      if (draftSaveTimerRef.current) {
+        window.clearTimeout(draftSaveTimerRef.current);
+        draftSaveTimerRef.current = null;
+      }
+      const pending = pendingDraftRef.current;
+      let list = conversationsRef.current;
+      if (pending) {
+        pendingDraftRef.current = null;
+        const current = list.find((c) => c.id === pending.convId);
+        if (current) {
+          const updated: Conversation = {
+            ...current,
+            mode: pending.mode,
+            input: pending.input,
+            output: pending.output,
+            title: current.customTitle ? current.title : deriveTitle(pending.input, pending.output),
+            updatedAt: Date.now(),
+          };
+          list = [updated, ...list.filter((c) => c.id !== pending.convId)];
+          conversationsRef.current = list;
+        }
+      }
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      persistConversations(list);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushToStorage();
+    };
+    window.addEventListener('pagehide', flushToStorage);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushToStorage);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
+      if (draftSaveTimerRef.current) window.clearTimeout(draftSaveTimerRef.current);
+    };
+  }, []);
 
   const pulseOutput = useCallback(() => {
     setPulseSeq((n) => n + 1);
@@ -290,9 +391,9 @@ export default function App() {
         }
         setStatusLabel(nextVal ? 'Live Singlish' : 'Ready');
         setStatusLive(true);
-        saveDraft('singlish', nextVal, converted, convId);
+        scheduleSaveDraft('singlish', nextVal, converted, convId);
       } else {
-        saveDraft('english', nextVal, latestOutputRef.current, convId);
+        scheduleSaveDraft('english', nextVal, latestOutputRef.current, convId);
         if (!nextVal.trim()) {
           setIsTranslating(false);
           setOutputValue('');
@@ -306,7 +407,7 @@ export default function App() {
         }, 420);
       }
     },
-    [runEnglishTranslation, saveDraft]
+    [pulseOutput, runEnglishTranslation, saveDraft, scheduleSaveDraft]
   );
 
   const applyConversation = useCallback(
@@ -329,16 +430,17 @@ export default function App() {
     [pulseOutput]
   );
 
-  const handleNewConversation = () => {
-    const current = conversations.find((c) => c.id === activeConvId);
+  const handleNewConversation = useCallback(() => {
+    flushPendingDraft();
+    const current = conversationsRef.current.find((c) => c.id === activeConvIdRef.current);
     if (current && !current.input.trim() && !current.output.trim() && !current.customTitle) {
       setMobileSidebarOpen(false);
       lastFocusedBoxRef.current = 'input';
-      focusIfVisible(inputRef.current, inputValue.length);
+      focusIfVisible(inputRef.current, latestInputRef.current.length);
       showToast('Ready — start typing your new draft');
       return;
     }
-    const fresh = createEmptyConversation(mode);
+    const fresh = createEmptyConversation(modeRef.current);
     setConversations((prev) => [fresh, ...prev]);
     applyConversation(fresh);
     setMobileSidebarOpen(false);
@@ -348,24 +450,31 @@ export default function App() {
       focusIfVisible(inputRef.current, 0);
     });
     showToast('Started new draft');
-  };
+  }, [applyConversation, flushPendingDraft, showToast]);
 
-  const handleSelectConversation = (id: string) => {
-    const target = conversations.find((c) => c.id === id);
-    if (!target) return;
-    applyConversation(target);
-    setMobileSidebarOpen(false);
-  };
+  const handleSelectConversation = useCallback(
+    (id: string) => {
+      flushPendingDraft();
+      const target = conversationsRef.current.find((c) => c.id === id);
+      if (!target) return;
+      applyConversation(target);
+      setMobileSidebarOpen(false);
+    },
+    [applyConversation, flushPendingDraft]
+  );
 
-  const handleQuickCopyDraft = async (conv: Conversation) => {
-    const text = conv.output || conv.input;
-    if (!text) {
-      showToast('This draft is empty');
-      return;
-    }
-    await copyToClipboard(text);
-    showToast(`Copied “${conv.title.slice(0, 18)}${conv.title.length > 18 ? '…' : ''}” ✓`);
-  };
+  const handleQuickCopyDraft = useCallback(
+    async (conv: Conversation) => {
+      const text = conv.output || conv.input;
+      if (!text) {
+        showToast('This draft is empty');
+        return;
+      }
+      await copyToClipboard(text);
+      showToast(`Copied “${conv.title.slice(0, 18)}${conv.title.length > 18 ? '…' : ''}” ✓`);
+    },
+    [showToast]
+  );
 
   const handleDownloadSingleDraft = () => {
     if (!inputValue.trim() && !outputValue.trim()) {
@@ -387,43 +496,52 @@ export default function App() {
     showToast(`Downloaded ${filename} ✓`);
   };
 
-  const handleRenameConversation = (id: string, rawTitle: string) => {
-    const trimmed = rawTitle.trim();
-    setConversations((prev) =>
-      prev.map((c) => {
-        if (c.id !== id) return c;
-        if (trimmed) {
-          const title = trimmed.slice(0, 48);
-          showToast(`Renamed to “${title.slice(0, 20)}${title.length > 20 ? '…' : ''}”`);
-          return { ...c, title, customTitle: true };
-        }
-        return { ...c, title: deriveTitle(c.input, c.output), customTitle: false };
-      })
-    );
-  };
+  const handleRenameConversation = useCallback(
+    (id: string, rawTitle: string) => {
+      flushPendingDraft();
+      const trimmed = rawTitle.trim();
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== id) return c;
+          if (trimmed) {
+            const title = trimmed.slice(0, 48);
+            showToast(`Renamed to “${title.slice(0, 20)}${title.length > 20 ? '…' : ''}”`);
+            return { ...c, title, customTitle: true };
+          }
+          return { ...c, title: deriveTitle(c.input, c.output), customTitle: false };
+        })
+      );
+    },
+    [flushPendingDraft, showToast]
+  );
 
-  const handleDeleteConversation = (id: string) => {
-    const next = conversations.filter((c) => c.id !== id);
-    if (next.length === 0) {
-      const fresh = createEmptyConversation(mode);
-      setConversations([fresh]);
-      applyConversation(fresh);
+  const handleDeleteConversation = useCallback(
+    (id: string) => {
+      flushPendingDraft();
+      const next = conversationsRef.current.filter((c) => c.id !== id);
+      if (next.length === 0) {
+        const fresh = createEmptyConversation(modeRef.current);
+        setConversations([fresh]);
+        applyConversation(fresh);
+        showToast('Draft deleted');
+        return;
+      }
+      setConversations(next);
+      if (id === activeConvIdRef.current) {
+        applyConversation(next[0]);
+      }
       showToast('Draft deleted');
-      return;
-    }
-    setConversations(next);
-    if (id === activeConvId) {
-      applyConversation(next[0]);
-    }
-    showToast('Draft deleted');
-  };
+    },
+    [applyConversation, flushPendingDraft, showToast]
+  );
 
-  const handleClearAllConversations = () => {
-    const fresh = createEmptyConversation(mode);
+  const handleClearAllConversations = useCallback(() => {
+    flushPendingDraft();
+    const fresh = createEmptyConversation(modeRef.current);
     setConversations([fresh]);
     applyConversation(fresh);
     showToast('All drafts cleared');
-  };
+  }, [applyConversation, flushPendingDraft, showToast]);
 
   const handleRestoreBackup = (
     restored: Conversation[],
@@ -465,7 +583,7 @@ export default function App() {
     );
   };
 
-  const handleToggleSidebar = () => {
+  const handleToggleSidebar = useCallback(() => {
     const isMobile = window.matchMedia('(max-width: 1023px)').matches;
     if (isMobile) {
       setMobileSidebarOpen((v) => !v);
@@ -480,9 +598,9 @@ export default function App() {
         return next;
       });
     }
-  };
+  }, []);
 
-  const scrollToElementIfNeeded = (elementId: string) => {
+  const scrollToElementIfNeeded = useCallback((elementId: string) => {
     const el = document.getElementById(elementId);
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -491,25 +609,31 @@ export default function App() {
       const top = Math.max(0, window.scrollY + rect.top - 78);
       window.scrollTo({ top, behavior: 'smooth' });
     }
-  };
+  }, []);
 
-  const handleNavigate = (target: NavSection) => {
-    setActiveNav(target);
-    if (target === 'converter') {
-      scrollToElementIfNeeded('converter');
-    } else {
-      setActiveTab(target);
+  const handleNavigate = useCallback(
+    (target: NavSection) => {
+      setActiveNav(target);
+      if (target === 'converter') {
+        scrollToElementIfNeeded('converter');
+      } else {
+        setActiveTab(target);
+        scrollToElementIfNeeded('library');
+      }
+    },
+    [scrollToElementIfNeeded]
+  );
+
+  const handleQuickJumpLibrary = useCallback(
+    (tab: TabName, cat?: WordCategory) => {
+      setActiveTab(tab);
+      setActiveNav(tab);
+      if (cat) setWordCat(cat);
+      setMobileSidebarOpen(false);
       scrollToElementIfNeeded('library');
-    }
-  };
-
-  const handleQuickJumpLibrary = (tab: TabName, cat?: WordCategory) => {
-    setActiveTab(tab);
-    setActiveNav(tab);
-    if (cat) setWordCat(cat);
-    setMobileSidebarOpen(false);
-    scrollToElementIfNeeded('library');
-  };
+    },
+    [scrollToElementIfNeeded]
+  );
 
   const handleModeChange = (nextMode: ConverterMode) => {
     setMode(nextMode);
@@ -676,10 +800,36 @@ export default function App() {
     );
   };
 
-  const openLegal = (tab: LegalTab) => {
+  const openLegal = useCallback((tab: LegalTab) => {
     setLegalTab(tab);
     setLegalOpen(true);
-  };
+  }, []);
+
+  const handleOpenPrivacyModal = useCallback(() => openLegal('privacy'), [openLegal]);
+  const handleToggleTheme = useCallback(
+    () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+    []
+  );
+  const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+  const handleOpenExport = useCallback(
+    (tab: 'txt' | 'backup') => {
+      flushPendingDraft();
+      setExportTab(tab);
+      setMobileSidebarOpen(false);
+      setExportOpen(true);
+    },
+    [flushPendingDraft]
+  );
+  const handleOpenBackup = useCallback(() => {
+    flushPendingDraft();
+    setExportTab('backup');
+    setExportOpen(true);
+  }, [flushPendingDraft]);
+  const handleLibraryTabChange = useCallback((tab: TabName) => {
+    setActiveTab(tab);
+    setActiveNav(tab);
+  }, []);
+  const handleLibraryItemTap = useCallback((str: string) => handleItemTap(str), [handleItemTap]);
 
   const exportText = exportOpen ? buildExportText(conversations) : '';
 
@@ -704,18 +854,14 @@ export default function App() {
         activeConvId={activeConvId}
         desktopCollapsed={desktopCollapsed}
         mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onCloseMobile={handleCloseMobileSidebar}
         onToggleSidebar={handleToggleSidebar}
         onNewConversation={handleNewConversation}
         onSelectConversation={handleSelectConversation}
         onQuickCopyDraft={handleQuickCopyDraft}
         onRenameConversation={handleRenameConversation}
         onDeleteConversation={handleDeleteConversation}
-        onOpenExport={(tab) => {
-          setExportTab(tab);
-          setMobileSidebarOpen(false);
-          setExportOpen(true);
-        }}
+        onOpenExport={handleOpenExport}
         onClearAll={handleClearAllConversations}
         onQuickJumpLibrary={handleQuickJumpLibrary}
       />
@@ -725,23 +871,20 @@ export default function App() {
         <Navbar
           theme={theme}
           activeNav={activeNav}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={handleToggleTheme}
           onToggleSidebar={handleToggleSidebar}
           onNavigate={handleNavigate}
-          onOpenBackup={() => {
-            setExportTab('backup');
-            setExportOpen(true);
-          }}
+          onOpenBackup={handleOpenBackup}
         />
 
-        <main className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 flex-1">
+        <main className="w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 flex-1">
           {/* Compact Hero Banner (echoes MOVEA "THE OUTPOST" banner) */}
-          <section className="akuru-hero-banner rounded-[22px] px-5 py-5 sm:px-7 sm:py-6 mb-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <section className="akuru-hero-banner rounded-[20px] sm:rounded-[22px] px-4 py-3.5 sm:px-7 sm:py-6 mb-4 sm:mb-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
-              <h1 className="font-brand font-bold tracking-tight text-[clamp(22px,3vw,30px)] text-white leading-tight [text-wrap:balance]">
+              <h1 className="font-brand font-bold tracking-tight text-[clamp(20px,3vw,30px)] text-white leading-tight [text-wrap:balance]">
                 English &amp; Singlish to Sinhala
               </h1>
-              <p className="mt-1 text-[13.5px] text-white/70 max-w-[540px] leading-relaxed">
+              <p className="mt-1 text-[13px] sm:text-[13.5px] text-white/70 max-w-[540px] leading-relaxed">
                 Live Sinhala Unicode conversion with word suggestions, offline emoji keyboard, and
                 private local backups.
               </p>
@@ -789,7 +932,7 @@ export default function App() {
             onOutputChange={(val) => {
               setOutputValue(val);
               latestOutputRef.current = val;
-              saveDraft(mode, inputValue, val);
+              scheduleSaveDraft(mode, inputValue, val);
             }}
             onFontSizeChange={setFontSize}
             onRecordSelection={recordSelection}
@@ -806,19 +949,16 @@ export default function App() {
             activeTab={activeTab}
             wordCat={wordCat}
             tapAction={tapAction}
-            onTabChange={(tab) => {
-              setActiveTab(tab);
-              setActiveNav(tab);
-            }}
+            onTabChange={handleLibraryTabChange}
             onWordCatChange={setWordCat}
             onTapActionChange={setTapAction}
-            onItemTap={(str) => handleItemTap(str)}
+            onItemTap={handleLibraryItemTap}
             onStartProgress={startProgress}
             onFinishProgress={finishProgress}
             onNotify={showToast}
           />
 
-          <AboutGuideSection onOpenPrivacyModal={() => openLegal('privacy')} />
+          <AboutGuideSection onOpenPrivacyModal={handleOpenPrivacyModal} />
         </main>
 
         <footer className="pb-safe mt-auto border-t border-[var(--border)] py-5 text-[12.5px] text-[var(--text-muted)]">

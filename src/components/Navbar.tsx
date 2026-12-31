@@ -21,7 +21,7 @@ const NAV_ITEMS: { id: NavSection; label: string; tab?: TabName }[] = [
   { id: 'guide', label: 'Key Guide', tab: 'guide' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({
+export const Navbar: React.FC<NavbarProps> = React.memo(({
   theme,
   activeNav,
   onToggleTheme,
@@ -39,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className="pt-safe sticky top-0 z-30 border-b border-[var(--border)] backdrop-blur-xl transition-colors duration-250"
+      className="pt-safe sticky top-0 z-30 border-b border-[var(--border)] md:backdrop-blur-xl transition-colors duration-250"
       style={{ background: 'var(--nav-bg)' }}
     >
       <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 h-[64px] flex items-center justify-between gap-4 sm:gap-8">
@@ -139,4 +139,5 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
     </header>
   );
-};
+});
+Navbar.displayName = 'Navbar';

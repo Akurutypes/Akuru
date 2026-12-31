@@ -24,7 +24,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
       aria-label="Privacy and cookie consent"
       className="akuru-slide-up fixed bottom-0 left-0 right-0 z-60 p-3 sm:p-4 pb-[max(12px,env(safe-area-inset-bottom))] pointer-events-none"
     >
-      <div className="pointer-events-auto mx-auto max-w-[960px] rounded-[20px] border border-[var(--border-strong)] bg-[var(--surface-elevated)]/95 backdrop-blur-xl shadow-[0_18px_50px_rgba(0,0,0,0.48)] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center gap-3.5 md:gap-5">
+      <div className="pointer-events-auto mx-auto max-w-[960px] rounded-[20px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] md:bg-[var(--surface-elevated)]/95 md:backdrop-blur-xl shadow-[0_14px_36px_rgba(0,0,0,0.42)] md:shadow-[0_18px_50px_rgba(0,0,0,0.48)] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center gap-3.5 md:gap-5">
         <div className="flex items-start gap-3 flex-1 min-w-0">
           <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--orange)] flex items-center justify-center shrink-0 mt-0.5">
             <Cookie className="w-[18px] h-[18px]" />

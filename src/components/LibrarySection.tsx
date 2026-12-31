@@ -57,12 +57,18 @@ function normalizeAndFilterEmojis(raw: unknown): {
     refWidth = ctx.measureText('😀').width || 18;
   }
 
+  const skipPixelScan =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(max-width: 767px)').matches ||
+      window.matchMedia('(pointer: coarse)').matches);
+
   const isRenderable = (em: string): boolean => {
     if (!ctx || isFlagEmoji(em)) return true;
     ctx.font = TEST_FONT;
     const w = ctx.measureText(em).width;
     if (em.includes('\u200D') && w > refWidth * 1.45) return false;
     if (w <= 0) return false;
+    if (skipPixelScan) return true;
     ctx.clearRect(0, 0, 24, 24);
     ctx.textBaseline = 'middle';
     ctx.fillText(em, 1, 13);
@@ -95,7 +101,7 @@ const WORD_CATS: { id: WordCategory; label: string; activeClass: string }[] = [
   { id: 'phrases', label: 'Greetings & Wishes', activeClass: 'bg-[#ec7d56] text-[#181210]' },
 ];
 
-export const LibrarySection: React.FC<LibrarySectionProps> = ({
+export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
   activeTab,
   wordCat,
   tapAction,
@@ -116,6 +122,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = ({
   const [hiddenCount, setHiddenCount] = useState(0);
   const [activeEmojiCat, setActiveEmojiCat] = useState('Smileys & Emotion');
   const [emojiSearch, setEmojiSearch] = useState('');
+  const [showAllSearchEmojis, setShowAllSearchEmojis] = useState(false);
   const [activeTone, setActiveTone] = useState<string>(() => loadStoredSkinTone());
   const [recentEmojis, setRecentEmojis] = useState<string[]>(() => loadStoredRecentEmojis());
   const emojiScrollRef = useRef<HTMLDivElement | null>(null);
@@ -258,6 +265,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = ({
     }
     return emojiGroups[activeEmojiCat] || [];
   }, [emojiLoaded, emojiQ, activeEmojiCat, allEmojisFlat, emojiGroups, recentEmojis]);
+
+  const EMOJI_SEARCH_CAP = 120;
+  const visibleEmojis =
+    emojiQ && !showAllSearchEmojis && displayedEmojis.length > EMOJI_SEARCH_CAP
+      ? displayedEmojis.slice(0, EMOJI_SEARCH_CAP)
+      : displayedEmojis;
 
   const emojiSectionTitle = emojiQ
     ? `Search results for “${emojiQ}”`
@@ -409,7 +422,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = ({
                 value={wordSearch}
                 onChange={(e) => setWordSearch(e.target.value)}
                 placeholder="Search words or hints…"
-                className="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3.5 py-2 text-[13px] min-w-[190px] max-w-full outline-none transition-all focus:border-[var(--orange)] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
+                className="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3.5 py-2 text-[16px] sm:text-[13px] min-w-[190px] max-w-full outline-none transition-all focus:border-[var(--orange)] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
               />
             </div>
 
@@ -492,9 +505,12 @@ export const LibrarySection: React.FC<LibrarySectionProps> = ({
               <input
                 type="search"
                 value={emojiSearch}
-                onChange={(e) => setEmojiSearch(e.target.value)}
+                onChange={(e) => {
+                  setEmojiSearch(e.target.value);
+                  setShowAllSearchEmojis(false);
+                }}
                 placeholder="Search all emojis (e.g. heart, cat, flag)…"
-                className="flex-1 min-w-[180px] max-w-[360px] rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3.5 py-2 text-[13px] outline-none transition-all focus:border-[#4bc3e8] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
+                className="flex-1 min-w-[180px] max-w-[360px] rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3.5 py-2 text-[16px] sm:text-[13px] outline-none transition-all focus:border-[#4bc3e8] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
               />
 
               <div className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] shrink-0">
@@ -585,24 +601,38 @@ export const LibrarySection: React.FC<LibrarySectionProps> = ({
                     : 'No emojis matched your search.'}
                 </div>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(42px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5 sm:gap-[7px]">
-                  {displayedEmojis.map((it, idx) => {
-                    const ch = applySkinTone(it);
-                    return (
+                <>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(42px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5 sm:gap-[7px]">
+                    {visibleEmojis.map((it, idx) => {
+                      const ch = applySkinTone(it);
+                      return (
+                        <button
+                          key={`${activeEmojiCat}-${ch}-${idx}`}
+                          type="button"
+                          title={it.name || ''}
+                          aria-label={it.name || ch}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleEmojiClick(ch)}
+                          className="h-[42px] sm:h-[46px] w-full rounded-[11px] border border-transparent bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer sm:transition-all sm:duration-150 hover:bg-[var(--chip-hover)] hover:border-[#4bc3e8] sm:hover:scale-110 sm:hover:z-10 active:scale-90"
+                        >
+                          {ch}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {visibleEmojis.length < displayedEmojis.length && (
+                    <div className="flex justify-center pt-3 pb-1">
                       <button
-                        key={`${activeEmojiCat}-${ch}-${idx}`}
                         type="button"
-                        title={it.name || ''}
-                        aria-label={it.name || ch}
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handleEmojiClick(ch)}
-                        className="h-[42px] sm:h-[46px] w-full rounded-[11px] border border-transparent bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-[var(--chip-hover)] hover:border-[#4bc3e8] hover:scale-110 hover:z-10 active:scale-90"
+                        onClick={() => setShowAllSearchEmojis(true)}
+                        className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-1.5 text-[12px] font-semibold text-[var(--text)] hover:border-[#4bc3e8] cursor-pointer"
                       >
-                        {ch}
+                        Show all {displayedEmojis.length} emojis
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -636,4 +666,5 @@ export const LibrarySection: React.FC<LibrarySectionProps> = ({
       </div>
     </section>
   );
-};
+});
+LibrarySection.displayName = 'LibrarySection';

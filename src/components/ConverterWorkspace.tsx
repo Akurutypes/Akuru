@@ -63,14 +63,25 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
   const [cursorPos, setCursorPos] = useState<number>(inputValue.length);
   const copyTimerRef = useRef<number | null>(null);
   const inputPulseTimerRef = useRef<number | null>(null);
+  const isMobileRef = useRef<boolean>(false);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => {
+      isMobileRef.current = mq.matches;
+    };
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   useEffect(() => {
     setCursorPos((prev) => Math.min(prev, inputValue.length));
   }, [inputValue.length]);
 
   useEffect(() => {
-    if (pulseSeq === 0) return;
+    if (pulseSeq === 0 || isMobileRef.current) return;
     setPulsing(false);
     const raf = requestAnimationFrame(() => setPulsing(true));
     const timer = window.setTimeout(() => setPulsing(false), 420);
@@ -88,6 +99,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
   }, []);
 
   const triggerTypingPulse = () => {
+    if (isMobileRef.current) return;
     setInputPulsing(false);
     requestAnimationFrame(() => setInputPulsing(true));
     if (inputPulseTimerRef.current) window.clearTimeout(inputPulseTimerRef.current);
@@ -170,9 +182,9 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
       </div>
 
       {/* Two-Column Card Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-stretch">
         {/* Input Card */}
-        <div className="akuru-card rounded-[22px] p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+        <div className="akuru-card rounded-[20px] sm:rounded-[22px] p-3.5 sm:p-5 flex flex-col gap-2.5 sm:gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2.5 flex-wrap">
             <div
               role="tablist"
@@ -245,7 +257,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
             }
             spellCheck={false}
             aria-label={mode === 'singlish' ? 'Singlish input' : 'English input'}
-            className={`akuru-input-box w-full flex-1 min-h-[172px] resize-y rounded-[16px] px-4 py-3.5 font-mixed text-[15.5px] leading-[1.6] ${
+            className={`akuru-input-box w-full flex-1 min-h-[124px] sm:min-h-[172px] resize-y rounded-[14px] sm:rounded-[16px] px-3.5 py-2.5 sm:px-4 sm:py-3.5 font-mixed text-[16px] sm:text-[15.5px] leading-[1.55] sm:leading-[1.6] ${
               inputPulsing ? 'typing-pulse' : ''
             }`}
           />
@@ -300,17 +312,14 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 <span>Paste</span>
               </button>
             </div>
-            <span
-              key={wordCount}
-              className="akuru-count-tick font-mono-tabular text-[12px] text-[var(--text-muted)]"
-            >
+            <span className="font-mono-tabular text-[12px] text-[var(--text-muted)]">
               {wordCount} word{wordCount === 1 ? '' : 's'}
             </span>
           </div>
         </div>
 
         {/* Output Card */}
-        <div className="akuru-card rounded-[22px] p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+        <div className="akuru-card rounded-[20px] sm:rounded-[22px] p-3.5 sm:p-5 flex flex-col gap-2.5 sm:gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2 min-h-[34px]">
             <span className="font-brand text-[14.5px] font-bold text-[var(--text)]">
               Sinhala Unicode
@@ -337,7 +346,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
               onTouchEnd={(e) => onRecordSelection('output', e.currentTarget)}
               placeholder="ආයුබෝවන්! කොහොමද? ශ්‍රී ලංකා"
               aria-label="Sinhala Unicode output"
-              className={`akuru-lcd w-full flex-1 min-h-[172px] resize-y block rounded-[16px] px-4 py-3.5 font-si font-medium leading-[1.55] outline-none ${
+              className={`akuru-lcd w-full flex-1 min-h-[124px] sm:min-h-[172px] resize-y block rounded-[14px] sm:rounded-[16px] px-3.5 py-2.5 sm:px-4 sm:py-3.5 font-si font-medium leading-[1.55] outline-none ${
                 pulsing ? 'pulse' : ''
               } ${isLoading ? 'loading' : ''}`}
             />
@@ -393,10 +402,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 </button>
               )}
             </div>
-            <span
-              key={outputValue.length}
-              className="akuru-count-tick font-mono-tabular text-[12px] text-[var(--text-muted)]"
-            >
+            <span className="font-mono-tabular text-[12px] text-[var(--text-muted)]">
               {outputValue.length} chars
             </span>
           </div>
