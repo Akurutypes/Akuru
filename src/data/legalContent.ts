@@ -38,7 +38,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: '5. Analytics & Optional Feedback Mailer',
-        body: 'Akuru loads Google Tag Manager (GTM-KCCVDCZ2) to manage site measurement and verify traffic; it does not receive the Sinhala text you type. When you voluntarily send a rating, idea, or feedback message through Akuru Owl, it is delivered over HTTPS via Web3Forms (api.web3forms.com) solely to reach lonexzmadhuka@gmail.com.',
+        body: 'Akuru loads Google Tag Manager (GTM-KCCVDCZ2) to manage site measurement and verify traffic; it does not receive the Sinhala text you type. When you voluntarily send a rating, idea, or feedback message through Akuru Tusker, it is delivered over HTTPS via Web3Forms (api.web3forms.com) solely to reach lonexzmadhuka@gmail.com.',
       },
       {
         heading: '6. Advertising & Google AdSense',

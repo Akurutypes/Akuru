@@ -42,6 +42,8 @@ const STORAGE_KEY = 'akuru_owl_feedback_v1';
 const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
 const WEB3FORMS_ACCESS_KEY = 'f0c83ffb-47a3-4021-9dda-1a79c7a1351d';
 
+const IDLE_MINIMIZE_MS = 5000;
+
 const KIND_META: Record<FeedbackKind, { label: string; emoji: string; prompt: string }> = {
   rate: {
     label: 'Rate Akuru',
@@ -64,11 +66,11 @@ const STAR_REACTIONS: Record<number, string> = {
   1: 'Aww, sorry it felt bumpy! Tell me what we should fix first.',
   2: 'Thanks for being honest — every detail helps us improve!',
   3: 'Solid 3 stars! What would push Akuru to 5 stars for you?',
-  4: 'Hoot! 4 stars makes my feathers puff up! Any little tweak you want?',
-  5: 'WHOO-HOO! 5 stars!! You just made this owl’s whole night! ✨',
+  4: 'Toot! 4 stars makes my big ears flap! Any little tweak you want?',
+  5: 'TOOT-TOOT! 5 stars!! You just made this little tusker’s whole day! ✨',
 };
 
-const CHIRPS = ['Hoot! 🦉', '✨', '❤️', 'Nice!', 'Whoo!'];
+const CHIRPS = ['Toot! 🐘', '✨', '❤️', 'Nice!', 'Yay!'];
 
 function loadSavedFeedback(): SavedFeedbackEntry[] {
   try {
@@ -107,8 +109,8 @@ async function sendEntryToOwnerEmail(entry: SavedFeedbackEntry): Promise<SendRes
   }
   const kindLabel = KIND_META[entry.kind].label;
   const subject = entry.rating
-    ? `Akuru Owl ${kindLabel} (${entry.rating}/5 stars)`
-    : `Akuru Owl ${kindLabel}`;
+    ? `Akuru Tusker ${kindLabel} (${entry.rating}/5 stars)`
+    : `Akuru Tusker ${kindLabel}`;
 
   try {
     const res = await fetch(WEB3FORMS_ENDPOINT, {
@@ -120,7 +122,7 @@ async function sendEntryToOwnerEmail(entry: SavedFeedbackEntry): Promise<SendRes
       body: JSON.stringify({
         access_key: WEB3FORMS_ACCESS_KEY,
         subject,
-        from_name: 'Akuru Owl',
+        from_name: 'Akuru Tusker',
         name: 'Akuru Visitor',
         category: kindLabel,
         rating: entry.rating ? `${entry.rating} / 5 stars` : 'Not rated',
@@ -148,14 +150,14 @@ async function sendEntryToOwnerEmail(entry: SavedFeedbackEntry): Promise<SendRes
   }
 }
 
-interface CuteOwlSvgProps {
+interface CuteTuskerSvgProps {
   className?: string;
   size?: number;
   hopping?: boolean;
   happy?: boolean;
 }
 
-const CuteOwlSvg: React.FC<CuteOwlSvgProps> = ({
+const CuteTuskerSvg: React.FC<CuteTuskerSvgProps> = ({
   className = '',
   size = 46,
   hopping = false,
@@ -170,126 +172,142 @@ const CuteOwlSvg: React.FC<CuteOwlSvgProps> = ({
     aria-hidden="true"
     className={`${hopping ? 'owl-hop' : 'owl-idle'} ${className}`}
   >
-    {/* Soft glow shadow */}
-    <ellipse cx="32" cy="57" rx="14" ry="3.5" fill="rgba(0,0,0,0.28)" />
+    {/* Soft ground shadow */}
+    <ellipse cx="32" cy="57.5" rx="15" ry="3.2" fill="rgba(0,0,0,0.22)" />
 
-    {/* Little orange feet */}
+    {/* Big floppy ears */}
     <path
-      d="M24 52.5C24 54 22.5 55.5 20.5 55.5M24 52.5C24 54.3 24 55.8 24 56M24 52.5C24 54 25.5 55.5 27.2 55.5"
-      stroke="#f17c4c"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-    <path
-      d="M40 52.5C40 54 38.5 55.5 36.8 55.5M40 52.5C40 54.3 40 55.8 40 56M40 52.5C40 54 41.5 55.5 43.5 55.5"
-      stroke="#f17c4c"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-
-    {/* Ear tufts */}
-    <path
-      className="owl-ear-l"
-      d="M19 19L15 8.5L26 14.5Z"
-      fill="#393f56"
-      stroke="#7b6cf6"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    />
-    <path
-      className="owl-ear-r"
-      d="M45 19L49 8.5L38 14.5Z"
-      fill="#393f56"
-      stroke="#7b6cf6"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    />
-
-    {/* Wings */}
-    <path
-      className="owl-wing-l"
-      d="M15 31C8.5 33.5 7.5 43.5 13.5 48C16.2 46.2 17.6 42.2 17.5 37.5Z"
-      fill="#5c52b5"
-    />
-    <path
-      className="owl-wing-r"
-      d="M49 31C55.5 33.5 56.5 43.5 50.5 48C47.8 46.2 46.4 42.2 46.5 37.5Z"
-      fill="#5c52b5"
-    />
-
-    {/* Plump body */}
-    <ellipse cx="32" cy="34" rx="18.5" ry="20.5" fill="#2c3144" stroke="#454c66" strokeWidth="1.4" />
-
-    {/* Cozy cream belly */}
-    <ellipse cx="32" cy="41.5" rx="11.5" ry="11" fill="#f4efe6" />
-    {/* Tiny feather scallops */}
-    <path
-      d="M26 39C27.2 40.3 28.8 40.3 30 39M30 39C31.2 40.3 32.8 40.3 34 39M34 39C35.2 40.3 36.8 40.3 38 39"
-      stroke="#cbbda6"
+      d="M20.5 19.5C9.5 14 4.5 23.5 7 34.5C9 42.5 16.5 41.5 21 35Z"
+      fill="#768599"
+      stroke="#4b5869"
       strokeWidth="1.4"
-      strokeLinecap="round"
+      strokeLinejoin="round"
     />
     <path
-      d="M28 43.5C29.2 44.8 30.8 44.8 32 43.5M32 43.5C33.2 44.8 34.8 44.8 36 43.5"
-      stroke="#cbbda6"
+      d="M43.5 19.5C54.5 14 59.5 23.5 57 34.5C55 42.5 47.5 41.5 43 35Z"
+      fill="#768599"
+      stroke="#4b5869"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    {/* Soft rosy inner ears */}
+    <path
+      d="M18.2 22.8C11.8 19.5 9.2 25.5 10.8 32.5C12 37 16 36.2 19 32Z"
+      fill="#edb2b8"
+      opacity="0.72"
+    />
+    <path
+      d="M45.8 22.8C52.2 19.5 54.8 25.5 53.2 32.5C52 37 48 36.2 45 32Z"
+      fill="#edb2b8"
+      opacity="0.72"
+    />
+
+    {/* Cute chubby feet */}
+    <ellipse cx="23.5" cy="51.8" rx="6" ry="4.4" fill="#7c8b9e" stroke="#4b5869" strokeWidth="1.3" />
+    <ellipse cx="40.5" cy="51.8" rx="6" ry="4.4" fill="#7c8b9e" stroke="#4b5869" strokeWidth="1.3" />
+    {/* Little ivory toenails */}
+    <path d="M20.2 54.2C20.2 52.8 21.8 52.8 21.8 54.2" stroke="#f7f3e8" strokeWidth="1.7" strokeLinecap="round" />
+    <path d="M23.5 54.5C23.5 53.1 25.1 53.1 25.1 54.5" stroke="#f7f3e8" strokeWidth="1.7" strokeLinecap="round" />
+    <path d="M38.9 54.5C38.9 53.1 40.5 53.1 40.5 54.5" stroke="#f7f3e8" strokeWidth="1.7" strokeLinecap="round" />
+    <path d="M42.2 54.2C42.2 52.8 43.8 52.8 43.8 54.2" stroke="#f7f3e8" strokeWidth="1.7" strokeLinecap="round" />
+
+    {/* Plump rounded body / head */}
+    <ellipse cx="32" cy="33.5" rx="17.5" ry="18.2" fill="#8b9ab0" stroke="#4b5869" strokeWidth="1.4" />
+    {/* Subtle forehead highlight */}
+    <ellipse cx="32" cy="21" rx="9" ry="4.5" fill="#a2b1c4" opacity="0.5" />
+
+    {/* Tiny hair tuft on top */}
+    <path
+      d="M29.8 15.8C29.5 13 31 11.2 32.2 11M32 15.6C32.4 12.8 34 11.8 35.4 12.2"
+      stroke="#4b5869"
       strokeWidth="1.4"
       strokeLinecap="round"
     />
 
-    {/* Mini Akuru coral-orange scarf */}
-    <path
-      d="M17.5 31.5C23 35 41 35 46.5 31.5C47.2 33.2 46.8 34.7 45.6 35.4C40 38.6 24 38.6 18.4 35.4C17.2 34.7 16.8 33.2 17.5 31.5Z"
-      fill="#f17c4c"
-    />
-    <path d="M38 35.2L41.5 42.5L36.5 43.2L34.5 35.6Z" fill="#df6333" />
+    {/* Cute tiny Sri Lankan golden-coral forehead dot */}
+    <circle cx="32" cy="20.2" r="2.1" fill="#f59e0b" />
+    <circle cx="32" cy="20.2" r="0.9" fill="#fef3c7" />
 
-    {/* Facial eye discs */}
-    <circle cx="24.5" cy="24.5" r="8.2" fill="#f4f5f7" />
-    <circle cx="39.5" cy="24.5" r="8.2" fill="#f4f5f7" />
+    {/* Rosy cheeks */}
+    <ellipse cx="19" cy="33.6" rx="3" ry="1.6" fill="#f49292" opacity="0.65" />
+    <ellipse cx="45" cy="33.6" rx="3" ry="1.6" fill="#f49292" opacity="0.65" />
 
-    {/* Cute rosy cheeks */}
-    <ellipse cx="18.2" cy="28.6" rx="2.6" ry="1.4" fill="#f48787" opacity="0.65" />
-    <ellipse cx="45.8" cy="28.6" rx="2.6" ry="1.4" fill="#f48787" opacity="0.65" />
-
-    {/* Eyes (happy curved or blinking round) */}
+    {/* Expressive eyes (happy arcs or sparkling round) */}
     {happy ? (
       <>
         <path
-          d="M20.8 25.2C21.8 21.8 27.2 21.8 28.2 25.2"
-          stroke="#17181c"
+          d="M21 28.4C22.2 24.8 26.8 24.8 28 28.4"
+          stroke="#1c2330"
           strokeWidth="2.4"
           strokeLinecap="round"
         />
         <path
-          d="M35.8 25.2C36.8 21.8 42.2 21.8 43.2 25.2"
-          stroke="#17181c"
+          d="M36 28.4C37.2 24.8 41.8 24.8 43 28.4"
+          stroke="#1c2330"
           strokeWidth="2.4"
           strokeLinecap="round"
         />
       </>
     ) : (
       <>
-        <g className="owl-eye">
-          <circle cx="25" cy="24.6" r="4.1" fill="#17181c" />
-          <circle cx="26.5" cy="23.1" r="1.45" fill="#ffffff" />
-          <circle cx="23.6" cy="26" r="0.65" fill="#ffffff" opacity="0.8" />
+        <g>
+          <circle cx="24.5" cy="27.6" r="3.9" fill="#1c2330" />
+          <circle cx="25.9" cy="26.2" r="1.4" fill="#ffffff" />
+          <circle cx="23.2" cy="29" r="0.6" fill="#ffffff" opacity="0.85" />
         </g>
-        <g className="owl-eye">
-          <circle cx="39" cy="24.6" r="4.1" fill="#17181c" />
-          <circle cx="40.5" cy="23.1" r="1.45" fill="#ffffff" />
-          <circle cx="37.6" cy="26" r="0.65" fill="#ffffff" opacity="0.8" />
+        <g>
+          <circle cx="39.5" cy="27.6" r="3.9" fill="#1c2330" />
+          <circle cx="40.9" cy="26.2" r="1.4" fill="#ffffff" />
+          <circle cx="38.2" cy="29" r="0.6" fill="#ffffff" opacity="0.85" />
         </g>
       </>
     )}
 
-    {/* Tiny cute triangle beak */}
+    {/* Big cute curved ivory tusks! */}
     <path
-      d="M29.4 27.8H34.6L32 32.2Z"
-      fill="#f17c4c"
-      stroke="#d96030"
-      strokeWidth="0.9"
+      d="M26.2 35.5C20.5 39.2 14.5 41.8 9.2 38.4C8.3 37.8 7.6 38.8 8.3 40C11.4 45.8 20.6 46.8 27.6 41.2Z"
+      fill="#fffdf5"
+      stroke="#cbbca3"
+      strokeWidth="1.4"
       strokeLinejoin="round"
     />
+    <path
+      d="M37.8 35.5C43.5 39.2 49.5 41.8 54.8 38.4C55.7 37.8 56.4 38.8 55.7 40C52.6 45.8 43.4 46.8 36.4 41.2Z"
+      fill="#fffdf5"
+      stroke="#cbbca3"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    {/* Crisp inner tusk gleam */}
+    <path
+      d="M24.2 39.5C19.2 42.4 14 42.8 10.6 40.3"
+      stroke="#ffffff"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      opacity="0.9"
+    />
+    <path
+      d="M39.8 39.5C44.8 42.4 50 42.8 53.4 40.3"
+      stroke="#ffffff"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      opacity="0.9"
+    />
+
+    {/* Cute happy curling trunk */}
+    <path
+      d="M26.6 32.5C26.2 39 26.8 46.2 29.8 49.5C32.5 52.3 37.2 51.2 38.2 47.4C38.8 45.1 37.2 43.6 35.5 44.2C34.2 44.7 34.4 46.6 35.4 46.8C34.5 47.8 32.8 47.6 32.4 46.1C31.7 43.4 35.4 40.6 36.2 32.5"
+      fill="#8b9ab0"
+      stroke="#4b5869"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    {/* Little trunk creases */}
+    <path d="M28.6 37.2C30.4 38 33.4 38 34.8 37.1" stroke="#5b6a7d" strokeWidth="1.2" strokeLinecap="round" />
+    <path d="M28.6 41.2C30.2 42 32.6 41.9 33.9 41.2" stroke="#5b6a7d" strokeWidth="1.2" strokeLinecap="round" />
+    {/* Cute tiny pink trunk tip smile */}
+    <circle cx="36.2" cy="45.8" r="0.9" fill="#4b5869" />
   </svg>
 );
 
@@ -308,35 +326,57 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
     {
       id: 'welcome',
       from: 'owl',
-      text: "Hoot hoot! I'm Akuru Owl. Tap an option below to rate Akuru, share an idea, or send feedback straight to Madhuka.",
+      text: "Toot toot! I'm Akuru Tusker. Tap an option below to rate Akuru, share an idea, or send feedback straight to Madhuka.",
     },
   ]);
   const [savedList, setSavedList] = useState<SavedFeedbackEntry[]>(() => loadSavedFeedback());
 
-  // Playful owl click animations
+  // Playful tusker animations & 5s auto-minimize to side edge
   const [hopping, setHopping] = useState(false);
   const [happy, setHappy] = useState(false);
   const [burst, setBurst] = useState<{ id: number; text: string } | null>(null);
   const [showPeekBubble, setShowPeekBubble] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [mobileTyping, setMobileTyping] = useState(false);
 
   const hopTimerRef = useRef<number | null>(null);
   const happyTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const autoMenuTimerRef = useRef<number | null>(null);
+  const idleMinimizeTimerRef = useRef<number | null>(null);
   const burstIdRef = useRef(0);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
-      if (!open) setShowPeekBubble(true);
-    }, 2800);
-    const hideT = window.setTimeout(() => setShowPeekBubble(false), 9500);
+      if (!open && !minimized) setShowPeekBubble(true);
+    }, 1200);
+    const hideT = window.setTimeout(() => setShowPeekBubble(false), IDLE_MINIMIZE_MS - 300);
     return () => {
       window.clearTimeout(t);
       window.clearTimeout(hideT);
     };
   }, []);
+
+  // Automatically tuck the tusker smoothly to the right edge after 5s idle when closed
+  useEffect(() => {
+    if (idleMinimizeTimerRef.current) {
+      window.clearTimeout(idleMinimizeTimerRef.current);
+      idleMinimizeTimerRef.current = null;
+    }
+    if (open || hovered || minimized) return;
+    idleMinimizeTimerRef.current = window.setTimeout(() => {
+      setShowPeekBubble(false);
+      setMinimized(true);
+    }, IDLE_MINIMIZE_MS);
+    return () => {
+      if (idleMinimizeTimerRef.current) {
+        window.clearTimeout(idleMinimizeTimerRef.current);
+        idleMinimizeTimerRef.current = null;
+      }
+    };
+  }, [open, hovered, minimized]);
 
   useEffect(() => {
     if (open && chatEndRef.current) {
@@ -377,6 +417,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
       if (happyTimerRef.current) window.clearTimeout(happyTimerRef.current);
       if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
       if (autoMenuTimerRef.current) window.clearTimeout(autoMenuTimerRef.current);
+      if (idleMinimizeTimerRef.current) window.clearTimeout(idleMinimizeTimerRef.current);
     };
   }, []);
 
@@ -408,8 +449,10 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
   };
 
   const handleToggleOpen = () => {
-    triggerOwlReaction(open ? 'Bye! 🦉' : 'Hoot! 🦉', 900);
+    setMinimized(false);
+    setHovered(false);
     setShowPeekBubble(false);
+    triggerOwlReaction(open ? 'Bye! 🐘' : 'Toot! 🐘', 900);
     setOpen((prev) => !prev);
   };
 
@@ -498,8 +541,8 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
         from: 'owl',
         text:
           kind === 'rate'
-            ? 'Hoot hoot! Your rating was sent straight to Madhuka. Anything else to share?'
-            : 'Hoot hoot! Sent straight to Madhuka’s inbox. Anything else to share?',
+            ? 'Toot toot! Your rating was sent straight to Madhuka. Anything else to share?'
+            : 'Toot toot! Sent straight to Madhuka’s inbox. Anything else to share?',
       });
       onNotify('Sent to Madhuka ✓');
     } else {
@@ -549,7 +592,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
         text: 'Ready for more thoughts! What would you like to share?',
       },
     ]);
-    triggerOwlReaction('Hoot! 🦉', 700);
+    triggerOwlReaction('Toot! 🐘', 700);
   };
 
   const handleDeleteEntry = (id: string) => {
@@ -584,7 +627,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
       {open && (
         <div
           role="dialog"
-          aria-label="Akuru Owl feedback chat"
+          aria-label="Akuru Tusker feedback chat"
           className="owl-chat-enter w-[calc(100vw-24px)] max-w-[356px] max-h-[min(520px,74dvh)] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] flex flex-col overflow-hidden"
         >
           {/* Header */}
@@ -592,15 +635,15 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
             <button
               type="button"
               onClick={() => triggerOwlReaction(undefined, 1100)}
-              title="Tap Akuru Owl!"
+              title="Tap Akuru Tusker!"
               className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0"
             >
               <div className="w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border-strong)] flex items-center justify-center shrink-0 overflow-visible group-hover:border-[var(--orange)] transition-colors">
-                <CuteOwlSvg size={38} hopping={hopping} happy={happy} />
+                <CuteTuskerSvg size={38} hopping={hopping} happy={happy} />
               </div>
               <div className="min-w-0">
                 <div className="font-brand text-[15px] font-bold text-[var(--text)] leading-tight">
-                  Akuru Owl
+                  Akuru Tusker
                 </div>
                 <div className="text-[11.5px] text-[var(--text-muted)] truncate">
                   Direct to Madhuka&apos;s inbox
@@ -636,7 +679,10 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setHovered(false);
+                  setOpen(false);
+                }}
                 title="Close chat"
                 aria-label="Close feedback chat"
                 className="w-8 h-8 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] inline-flex items-center justify-center cursor-pointer transition-colors"
@@ -897,9 +943,18 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
         </div>
       )}
 
-      {/* Floating Owl Trigger Button */}
-      <div className="relative flex items-center gap-2.5">
-        {!open && showPeekBubble && (
+      {/* Floating Tusker Trigger Button (auto-tucks smoothly to side edge after 5s idle) */}
+      <div
+        className="relative flex items-center gap-2.5"
+        onMouseEnter={() => {
+          setHovered(true);
+          setMinimized(false);
+        }}
+        onMouseLeave={() => {
+          setHovered(false);
+        }}
+      >
+        {!open && showPeekBubble && !minimized && (
           <button
             type="button"
             onClick={handleToggleOpen}
@@ -912,12 +967,21 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
         <button
           type="button"
           onClick={handleToggleOpen}
+          onFocus={() => {
+            setHovered(true);
+            setMinimized(false);
+          }}
+          onBlur={() => setHovered(false)}
           aria-expanded={open}
-          aria-label={open ? 'Close Akuru Owl feedback chat' : 'Open Akuru Owl feedback chat'}
+          aria-label={open ? 'Close Akuru Tusker feedback chat' : 'Open Akuru Tusker feedback chat'}
           title="Rate Akuru or share ideas"
-          className="owl-trigger relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full border border-[var(--border-strong)] bg-[var(--surface)] flex items-center justify-center cursor-pointer transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+          className={`owl-trigger relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full border border-[var(--border-strong)] bg-[var(--surface)] flex items-center justify-center cursor-pointer transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.2,0,0,1)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+            minimized && !open
+              ? 'translate-x-[34px] sm:translate-x-[44px] opacity-85 hover:opacity-100'
+              : 'translate-x-0 opacity-100 hover:scale-105'
+          }`}
         >
-          {/* Floating chirp/sparkle burst on click */}
+          {/* Floating toot/sparkle burst on click */}
           {burst && (
             <span
               key={burst.id}
@@ -927,15 +991,15 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
             </span>
           )}
 
-          <CuteOwlSvg
+          <CuteTuskerSvg
             size={48}
             hopping={hopping}
             happy={happy}
             className="w-10 h-10 sm:w-12 sm:h-12"
           />
 
-          {/* Tiny unread/saved dot */}
-          {!open && (
+          {/* Tiny unread/saved dot (hidden when tucked to side) */}
+          {!open && !minimized && (
             <span
               aria-hidden="true"
               className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-[var(--orange)] border-2 border-[var(--surface)] absolute -top-0.5 -right-0.5"
