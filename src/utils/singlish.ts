@@ -190,6 +190,8 @@ export const OFFLINE_EN_SI: Record<string, string> = {
   ok: 'හරි',
   okay: 'හරි',
   welcome: 'සාදරයෙන් පිළිගනිමු',
+  'good morning friend, welcome to sri lanka': 'සුභ උදෑසනක් මිත්‍රයා, ශ්‍රී ලංකාවට ඔබව සාදරයෙන් පිළිගන්නවා',
+  'good morning friend, we warmly welcome you to sri lanka': 'සුභ උදෑසනක් මිත්‍රයා, ශ්‍රී ලංකාවට ඔබව සාදරයෙන් පිළිගන්නවා',
   'happy birthday': 'සුබ උපන්දිනයක්',
   'happy new year': 'සුබ අලුත් අවුරුද්දක්',
   congratulations: 'සුබ පැතුම්!',

@@ -321,7 +321,7 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
             onSelect={(e) => onRecordSelection('output', e.currentTarget)}
             onMouseUp={(e) => onRecordSelection('output', e.currentTarget)}
             onTouchEnd={(e) => onRecordSelection('output', e.currentTarget)}
-            placeholder="ආයුබෝවන්! කොහොමද? ශ්‍රී ලංකා"
+            placeholder="ආයුබෝවන්! ශ්‍රී ලංකාවට ඔබව සාදරයෙන් පිළිගන්නවා!"
             aria-label="Sinhala Unicode output"
             className={`w-full flex-1 min-h-[136px] sm:min-h-[190px] resize-y block bg-transparent text-[var(--lcd-ink)] placeholder:text-[var(--lcd-placeholder)] px-4 py-3.5 font-si leading-[1.55] outline-none ${
               isLoading ? 'opacity-60' : ''

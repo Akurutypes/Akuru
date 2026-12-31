@@ -744,8 +744,8 @@ export default function App() {
   const handleTrySample = () => {
     const sample =
       mode === 'singlish'
-        ? 'ayubowan! shrii lankaa magee aadharaNiiya ratayi. sthuthiyi!'
-        : 'Good morning friend, welcome to Sri Lanka!';
+        ? 'suba udhaaesanak mithrayaa, shrii langkaawata obawa saadharayen piLigannawaa!'
+        : 'Good morning friend, we warmly welcome you to Sri Lanka!';
     setInputValue(sample);
     latestInputRef.current = sample;
     savedSelectionRef.current.input = { start: sample.length, end: sample.length };
