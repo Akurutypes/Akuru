@@ -104,7 +104,13 @@
   }
 
   html {
+    background: var(--bg);
+    color: var(--text);
+    color-scheme: dark;
     overflow-x: clip;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
   }
 
   body {
@@ -181,8 +187,6 @@
 
 .akuru-sticky-nav {
   background: var(--nav-bg);
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 .akuru-input-box {
@@ -236,8 +240,7 @@
   animation: inlineFade 0.12s ease-out;
 }
 .akuru-cv-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 900px;
+  content-visibility: visible;
 }
 .akuru-slide-up {
   animation: slideUpClean 0.18s var(--ease-ui);
@@ -300,7 +303,6 @@
   z-index: 50;
   transform: translate3d(-100%, 0, 0);
   visibility: hidden;
-  will-change: transform;
   contain: layout style paint;
   transition:
     transform 0.2s var(--ease-ui),
@@ -310,6 +312,7 @@
 .akuru-sidebar-wrap.drawer-open {
   transform: translate3d(0, 0, 0);
   visibility: visible;
+  will-change: transform;
   transition:
     transform 0.2s var(--ease-ui),
     visibility 0s linear 0s;

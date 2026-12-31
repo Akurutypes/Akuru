@@ -1,8 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112" fill="#fbfaf2"/>
-  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#dfdcc7" stroke-width="14"/>
-  <circle cx="176" cy="176" r="68" fill="#e97878"/>
-  <circle cx="336" cy="176" r="68" fill="#f28e43"/>
-  <circle cx="176" cy="336" r="68" fill="#5c606c"/>
-  <circle cx="336" cy="336" r="68" fill="#0e9e65"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Akuru Tusker Logo">
+  <defs>
+    <linearGradient id="akuru-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3866"/>
+      <stop offset="100%" stop-color="#0d192e"/>
+    </linearGradient>
+    <radialGradient id="akuru-glow" cx="50%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0d192e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="akuru-ear" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2b6de0"/>
+    </linearGradient>
+    <linearGradient id="akuru-head" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbe9ff"/>
+    </linearGradient>
+    <linearGradient id="akuru-tusk" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f2dfb5"/>
+    </linearGradient>
+    <linearGradient id="akuru-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded emblem badge -->
+  <rect width="512" height="512" rx="116" fill="url(#akuru-bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#akuru-glow)"/>
+  <rect x="8" y="8" width="496" height="496" rx="108" fill="none" stroke="#60a5fa" stroke-opacity="0.22" stroke-width="6"/>
+
+  <!-- Majestic symmetrical ears -->
+  <path d="M188 164 C118 112 50 164 58 254 C64 318 110 352 164 326 C178 318 188 304 194 286 Z" fill="url(#akuru-ear)"/>
+  <path d="M324 164 C394 112 462 164 454 254 C448 318 402 352 348 326 C334 318 324 304 318 286 Z" fill="url(#akuru-ear)"/>
+
+  <!-- Inner ear depth -->
+  <path d="M172 194 C126 168 88 198 94 250 C98 286 126 306 156 292 Z" fill="#1d4ed8" opacity="0.46"/>
+  <path d="M340 194 C386 168 424 198 418 250 C414 286 386 306 356 292 Z" fill="#1d4ed8" opacity="0.46"/>
+
+  <!-- Sculpted head crown -->
+  <path d="M256 92 C188 92 140 144 138 220 C136 286 168 334 218 346 L294 346 C344 334 376 286 374 220 C372 144 324 92 256 92 Z" fill="url(#akuru-head)"/>
+
+  <!-- Big sweeping ivory tusks (Sri Lankan tusker signature) -->
+  <path d="M228 284 C194 318 138 338 88 298 C78 290 68 300 76 316 C106 378 186 392 238 334 Z" fill="url(#akuru-tusk)" stroke="#132341" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M284 284 C318 318 374 338 424 298 C434 290 444 300 436 316 C406 378 326 392 274 334 Z" fill="url(#akuru-tusk)" stroke="#132341" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Subtle dark seam under lower trunk (cleanly separates trunk from tusks) -->
+  <path d="M210 294 C206 344 208 386 238 416 C268 444 318 440 344 408 C362 386 358 350 334 338 C312 328 294 346 300 366 C302 376 296 384 286 382 C276 380 278 356 286 322 C291 304 294 292 296 284 Z" fill="#132341"/>
+
+  <!-- Seamless nose bridge & graceful curling trunk -->
+  <path d="M196 242 C210 274 214 326 216 364 C218 394 242 422 276 426 C308 428 332 410 340 390 C348 370 340 350 324 346 C312 344 304 354 306 368 C308 380 298 390 282 388 C266 386 264 360 272 322 C280 284 296 260 316 242 Z" fill="url(#akuru-head)"/>
+
+  <!-- Clean solid pill contour lines on trunk -->
+  <path d="M229 296 C243 303 257 303 269 296 C272 294 275 299 272 302 C258 311 242 311 227 302 C224 300 226 294 229 296 Z" fill="#7aa9f5"/>
+  <path d="M230 331 C242 338 253 338 263 331 C266 329 269 334 266 337 C254 346 240 346 228 337 C225 335 227 329 230 331 Z" fill="#7aa9f5"/>
+
+  <!-- Sri Lankan golden forehead crest (nettiya diamond) -->
+  <path d="M256 130 C268 148 279 157 279 162 C279 167 268 176 256 194 C244 176 233 167 233 162 C233 157 244 148 256 130 Z" fill="url(#akuru-gold)"/>
+  <circle cx="256" cy="162" r="7.5" fill="#fffbeb"/>
+
+  <!-- Calm, friendly eyes -->
+  <ellipse cx="198" cy="216" rx="13" ry="15" fill="#101f3a"/>
+  <circle cx="203" cy="210" r="5" fill="#ffffff"/>
+  <ellipse cx="314" cy="216" rx="13" ry="15" fill="#101f3a"/>
+  <circle cx="319" cy="210" r="5" fill="#ffffff"/>
 </svg>

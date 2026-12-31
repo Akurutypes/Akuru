@@ -346,6 +346,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
   const autoMenuTimerRef = useRef<number | null>(null);
   const idleMinimizeTimerRef = useRef<number | null>(null);
   const burstIdRef = useRef(0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -377,6 +378,36 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
       }
     };
   }, [open, hovered, minimized]);
+
+  // Minimize & close immediately when user clicks/taps outside the Tusker widget or presses Escape
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target || rootRef.current?.contains(target)) return;
+      setHovered(false);
+      setShowPeekBubble(false);
+      setOpen(false);
+      setMinimized(true);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setHovered(false);
+        setShowPeekBubble(false);
+        setOpen(false);
+        setMinimized(true);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (open && chatEndRef.current) {
@@ -619,6 +650,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
 
   return (
     <div
+      ref={rootRef}
       className={`fixed right-3 sm:right-5 z-55 flex flex-col items-end gap-3 transition-[opacity,transform] duration-200 will-change-[transform,opacity] ${positionClass} ${
         hideForMobileTyping ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'
       }`}

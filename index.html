@@ -2,6 +2,13 @@
 <html lang="en" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <style>
+      html,body{background:#131314;color:#e8eaed;color-scheme:dark;margin:0}
+      html[data-theme="light"],html[data-theme="light"] body{background:#f8f9fa;color:#202124;color-scheme:light}
+    </style>
+    <script>
+      try{var t=localStorage.getItem('akuru_theme_v2');if(t==='light'){var d=document.documentElement;d.setAttribute('data-theme','light');d.classList.remove('dark');}}catch(e){}
+    </script>
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KCCVDCZ2"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -23,6 +30,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Akuru" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <title>Akuru — Singlish &amp; English to Sinhala Unicode Tool</title>
     <meta
@@ -39,12 +47,14 @@
       content="Convert Singlish and English to Sinhala Unicode offline with live word suggestions, hard Sinhala words, Hal & Kombu charts, and emoji keyboard."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://www.yachakaya.site/pwa-512x512.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Akuru — Singlish & English to Sinhala Unicode Tool" />
     <meta
       name="twitter:description"
       content="Convert Singlish and English to Sinhala Unicode offline with live word suggestions, hard Sinhala words, Hal & Kombu charts, and emoji keyboard."
     />
+    <meta name="twitter:image" content="https://www.yachakaya.site/pwa-512x512.png" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -53,6 +63,7 @@
             "@type": "WebApplication",
             "name": "Akuru",
             "url": "https://www.yachakaya.site/",
+            "image": "https://www.yachakaya.site/pwa-512x512.png",
             "applicationCategory": "UtilitiesApplication",
             "operatingSystem": "All",
             "description": "Free English and Singlish to Sinhala Unicode converter with offline typing, live word suggestions, Hal & Kombu reference charts, and emoji keyboard.",
