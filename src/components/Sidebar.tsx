@@ -1,27 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Check,
-  ChevronLeft,
   Copy,
   Download,
   FileJson,
+  Keyboard,
+  Languages,
+  MessageSquare,
   Pencil,
   Plus,
   Search,
+  Smile,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import type { Conversation, TabName, WordCategory } from '../types';
-import { bucketLabel, DATE_BUCKETS, spawnRipple } from '../utils/storage';
+import { bucketLabel, DATE_BUCKETS } from '../utils/storage';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SidebarProps {
   conversations: Conversation[];
   activeConvId: string | null;
-  desktopCollapsed: boolean;
-  mobileOpen: boolean;
-  onCloseMobile: () => void;
-  onToggleSidebar: () => void;
+  open: boolean;
+  onClose: () => void;
   onNewConversation: () => void;
   onSelectConversation: (id: string) => void;
   onQuickCopyDraft: (conv: Conversation) => void;
@@ -31,12 +34,6 @@ interface SidebarProps {
   onClearAll: () => void;
   onQuickJumpLibrary: (tab: TabName, wordCat?: WordCategory) => void;
 }
-
-const DRAFT_CARD_CLASSES = [
-  'akuru-draft-card-0',
-  'akuru-draft-card-1',
-  'akuru-draft-card-2',
-];
 
 function formatShortTime(ts: number): string {
   const diffMin = Math.floor((Date.now() - ts) / 60000);
@@ -108,7 +105,7 @@ const RenameInlineForm: React.FC<RenameInlineFormProps> = ({
         onBlur={() => {
           if (readyToBlurRef.current) onCommit(val);
         }}
-        className="flex-1 min-w-0 rounded-lg border border-[var(--orange)] bg-[var(--surface-soft)] text-[var(--text)] px-2.5 py-1.5 font-si text-[16px] sm:text-[13px] outline-none"
+        className="flex-1 min-w-0 rounded-md border border-[var(--accent)] bg-[var(--surface)] text-[var(--text)] px-2.5 py-1.5 font-si text-[16px] sm:text-[13px] outline-none"
       />
       <button
         type="button"
@@ -119,7 +116,7 @@ const RenameInlineForm: React.FC<RenameInlineFormProps> = ({
           e.stopPropagation();
           onCommit(val);
         }}
-        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center bg-[var(--emerald)] text-[#0d1c14] cursor-pointer shrink-0 active:scale-90 transition-transform duration-100"
+        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center bg-[var(--accent)] text-[var(--orange-text)] cursor-pointer shrink-0 active:opacity-80"
       >
         <Check className="w-3.5 h-3.5" />
       </button>
@@ -132,7 +129,7 @@ const RenameInlineForm: React.FC<RenameInlineFormProps> = ({
           e.stopPropagation();
           onCancel();
         }}
-        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center bg-[var(--btn-neutral)] text-[var(--text-muted)] cursor-pointer shrink-0 active:scale-90 transition-transform duration-100"
+        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center bg-[var(--surface-soft)] text-[var(--text-muted)] cursor-pointer shrink-0 active:opacity-80"
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -140,13 +137,25 @@ const RenameInlineForm: React.FC<RenameInlineFormProps> = ({
   );
 };
 
+const QUICK_LINKS: {
+  label: string;
+  tab: TabName;
+  cat?: WordCategory;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { label: 'Letters & Conjuncts', tab: 'words', cat: 'letters', icon: Languages },
+  { label: 'Hal & Kombu', tab: 'words', cat: 'halKombu', icon: BookOpen },
+  { label: 'Tricky Words', tab: 'words', cat: 'words', icon: Sparkles },
+  { label: 'Greetings & Wishes', tab: 'words', cat: 'phrases', icon: MessageSquare },
+  { label: 'Emoji Keyboard', tab: 'emoji', icon: Smile },
+  { label: 'Typing Guide', tab: 'guide', icon: Keyboard },
+];
+
 export const Sidebar: React.FC<SidebarProps> = React.memo(({
   conversations,
   activeConvId,
-  desktopCollapsed,
-  mobileOpen,
-  onCloseMobile,
-  onToggleSidebar,
+  open,
+  onClose,
   onNewConversation,
   onSelectConversation,
   onQuickCopyDraft,
@@ -162,6 +171,17 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   const [confirmClear, setConfirmClear] = useState(false);
   const clearTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && editingId === null) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, editingId, onClose]);
 
   useEffect(() => {
     return () => {
@@ -223,75 +243,71 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
 
   return (
     <>
-      {/* Mobile backdrop */}
+      {/* Clean solid translucent backdrop (opacity-only GPU transition) */}
       <div
-        onClick={onCloseMobile}
-        aria-hidden={!mobileOpen}
-        className={`fixed inset-0 z-40 bg-black/65 md:backdrop-blur-[3px] will-change-[opacity] transition-opacity duration-200 ease-out lg:hidden ${
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        onClick={onClose}
+        aria-hidden={!open}
+        className={`fixed inset-0 z-40 bg-black/40 will-change-[opacity] transition-opacity duration-200 ease-out ${
+          open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />
 
       <div
-        className={`akuru-sidebar-wrap ${desktopCollapsed ? 'desktop-collapsed' : ''} ${
-          mobileOpen ? 'mobile-open' : ''
-        }`}
+        aria-hidden={!open}
+        className={`akuru-sidebar-wrap ${open ? 'drawer-open' : ''}`}
       >
-        {/* Floating white circular collapse button on seam (matches MOVEA reference) */}
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          title={desktopCollapsed ? 'Show drafts sidebar' : 'Hide drafts sidebar'}
-          aria-label={desktopCollapsed ? 'Show drafts sidebar' : 'Hide drafts sidebar'}
-          className={`hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full bg-white text-[#17181c] shadow-[0_6px_18px_rgba(0,0,0,0.38)] cursor-pointer z-50 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-112 active:scale-90 fixed top-[104px] ${
-            desktopCollapsed ? 'left-3' : 'left-[calc(var(--sidebar-w)-16px)]'
-          }`}
-        >
-          <ChevronLeft
-            className={`w-4 h-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              desktopCollapsed ? 'rotate-180' : 'rotate-0'
-            }`}
-          />
-        </button>
-
         <aside
-          aria-label="Drafts and quick access sidebar"
+          aria-label="Drafts and navigation menu"
           className="akuru-sidebar pt-safe pb-safe flex flex-col overflow-hidden"
         >
-          {/* Upper section: Saved drafts (echoes "New trailers") */}
-          <div className="flex-1 min-h-0 flex flex-col gap-3 p-4 pb-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-brand text-[16px] font-bold text-[var(--text)]">
-                Saved drafts
-              </h2>
-              <button
-                type="button"
-                onPointerDown={spawnRipple}
-                onClick={() => {
-                  setEditingId(null);
-                  onNewConversation();
-                }}
-                className="group akuru-ripple-host akuru-btn-press inline-flex items-center gap-1 rounded-full bg-[var(--orange)] text-[var(--orange-text)] px-3 py-1.5 text-[12px] font-semibold cursor-pointer hover:bg-[var(--orange-hover)] whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-90" />
-                <span>New</span>
-              </button>
-            </div>
+          {/* Drawer Header (Google style: title + clean X button) */}
+          <div className="h-[56px] sm:h-[60px] px-4 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+            <span className="font-brand text-[19px] font-semibold tracking-tight text-[var(--text)]">
+              Akuru
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close menu"
+              title="Close menu"
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] cursor-pointer transition-colors duration-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Primary Action + Search */}
+          <div className="px-3 pt-3 pb-2 flex flex-col gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                onNewConversation();
+              }}
+              className="w-full h-10 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] px-4 text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-90 active:opacity-75 transition-opacity duration-100"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>New draft</span>
+            </button>
 
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search drafts…"
-                className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] py-2 pl-9 pr-3 text-[16px] sm:text-[12.5px] outline-none transition-all focus:border-[var(--orange)] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
+                placeholder="Search drafts"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] py-2 pl-9 pr-3 text-[16px] sm:text-[13px] outline-none focus:border-[var(--accent)] placeholder:text-[var(--text-muted)]"
               />
             </div>
+          </div>
 
-            <div className="thin-scroll flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-2 pr-0.5">
+          {/* Scrollable middle: Saved Drafts + Quick Access list */}
+          <div className="thin-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 pb-3 flex flex-col">
+            {/* Saved Drafts */}
+            <div className="flex flex-col gap-0.5 pb-2">
               {filtered.length === 0 ? (
-                <div className="text-[var(--text-muted)] text-[12.5px] px-1 py-4">
+                <div className="text-[var(--text-muted)] text-[13px] px-3 py-3">
                   No matching drafts.
                 </div>
               ) : (
@@ -299,15 +315,14 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   const items = grouped[label];
                   if (!items || items.length === 0) return null;
                   return (
-                    <div key={label} className="flex flex-col gap-2">
-                      <div className="text-[11px] font-medium text-[var(--text-muted)] px-1 pt-1">
+                    <div key={label} className="flex flex-col gap-0.5">
+                      <div className="text-[11.5px] font-medium text-[var(--text-muted)] px-3 pt-2.5 pb-1">
                         {label}
                       </div>
-                      {items.map((c, idx) => {
+                      {items.map((c) => {
                         const isActive = c.id === activeConvId;
                         const isEditing = c.id === editingId;
                         const isCopied = copiedId === c.id;
-                        const cardBg = DRAFT_CARD_CLASSES[idx % DRAFT_CARD_CLASSES.length];
                         const modeLabel = c.mode === 'english' ? 'EN → SI' : 'Singlish';
                         const hasText = Boolean(c.output || c.input);
 
@@ -317,11 +332,10 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                             onClick={() => {
                               if (!isEditing) onSelectConversation(c.id);
                             }}
-                            style={{ animationDelay: `${Math.min(idx * 35, 180)}ms` }}
-                            className={`akuru-draft-enter group rounded-[16px] border p-2.5 cursor-pointer transition-[border-color,transform] duration-150 md:hover:-translate-y-0.5 active:scale-[0.98] ${cardBg} ${
+                            className={`group rounded-full px-3 py-2 cursor-pointer transition-colors duration-100 ${
                               isActive
-                                ? 'border-[var(--orange)]/70 shadow-[0_0_0_1px_rgba(241,124,76,0.28)]'
-                                : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                                ? 'bg-[var(--sidebar-active)]'
+                                : 'hover:bg-[var(--sidebar-hover)] active:bg-[var(--sidebar-hover)]'
                             }`}
                           >
                             {isEditing ? (
@@ -331,17 +345,16 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                                 onCancel={cancelRename}
                               />
                             ) : (
-                              <div className="flex items-center gap-2.5">
-                                {/* Frosted circular quick-copy action (echoes MOVEA play circle) */}
+                              <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   title={hasText ? 'Copy Sinhala output' : 'Empty draft'}
                                   aria-label={`Copy ${c.title}`}
                                   onClick={(e) => handleQuickCopy(c, e)}
-                                  className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-90 ${
+                                  className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-100 ${
                                     isCopied
-                                      ? 'bg-[var(--emerald)] text-[#0d1c14]'
-                                      : 'bg-white/12 text-[var(--text)] hover:bg-[var(--orange)] hover:text-[var(--orange-text)]'
+                                      ? 'text-[var(--emerald)]'
+                                      : 'text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'
                                   }`}
                                 >
                                   {isCopied ? (
@@ -355,24 +368,26 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                                   <div
                                     title="Double-click to rename"
                                     onDoubleClick={(e) => startRename(c, e)}
-                                    className="font-si text-[13.5px] font-semibold text-[var(--text)] leading-snug truncate"
+                                    className={`font-si text-[13.5px] font-medium leading-snug truncate ${
+                                      isActive ? 'text-[var(--accent)]' : 'text-[var(--text)]'
+                                    }`}
                                   >
                                     {c.title}
                                   </div>
-                                  <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] mt-0.5">
+                                  <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                                     <span>{formatShortTime(c.updatedAt)}</span>
                                     <span aria-hidden="true">·</span>
                                     <span>{modeLabel}</span>
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-0.5 shrink-0 opacity-85 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+                                <div className="flex items-center shrink-0 opacity-90 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-100">
                                   <button
                                     type="button"
                                     title="Rename"
                                     aria-label={`Rename ${c.title}`}
                                     onClick={(e) => startRename(c, e)}
-                                    className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-white/10 cursor-pointer"
+                                    className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-soft)] cursor-pointer"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -384,7 +399,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                                       e.stopPropagation();
                                       onDeleteConversation(c.id);
                                     }}
-                                    className="akuru-wiggle-hover w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[#f06d6d] hover:bg-white/10 cursor-pointer transition-transform active:scale-85"
+                                    className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--coral)] hover:bg-[var(--surface-soft)] cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -399,91 +414,61 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                 })
               )}
             </div>
+
+            {/* Clean Google-style navigation list for Quick Access */}
+            <div className="mt-2 pt-2 border-t border-[var(--border)] flex flex-col gap-0.5">
+              <div className="text-[11.5px] font-medium text-[var(--text-muted)] px-3 pt-1 pb-1">
+                Quick access
+              </div>
+              {QUICK_LINKS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => onQuickJumpLibrary(item.tab, item.cat)}
+                    className="w-full h-10 px-3 rounded-full text-[13.5px] font-medium text-[var(--text)] flex items-center gap-3 cursor-pointer hover:bg-[var(--sidebar-hover)] active:bg-[var(--sidebar-hover)] transition-colors duration-100 text-left"
+                  >
+                    <Icon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Lower darker section: Colourful Quick Access pills (echoes MOVEA "Favourite genres") */}
-          <div className="bg-[var(--sidebar-bottom)] border-t border-[var(--border)] p-4 flex flex-col gap-3">
-            <h3 className="font-brand text-[14px] font-bold text-[var(--text)]">
-              Quick access
-            </h3>
-
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => onQuickJumpLibrary('words', 'letters')}
-                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#7b6cf6] text-white cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
-              >
-                Letters
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickJumpLibrary('words', 'halKombu')}
-                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#f17c4c] text-[#181210] cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
-              >
-                Hal &amp; Kombu
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickJumpLibrary('words', 'words')}
-                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#9677f2] text-white cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
-              >
-                Tricky Words
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickJumpLibrary('words', 'phrases')}
-                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#ec7d56] text-[#181210] cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
-              >
-                Greetings
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickJumpLibrary('emoji')}
-                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#4bc3e8] text-[#0d1c24] cursor-pointer whitespace-nowrap transition-transform duration-100 active:scale-95"
-              >
-                Emojis
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickJumpLibrary('guide')}
-                className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] cursor-pointer hover:text-[var(--text)] whitespace-nowrap transition-transform duration-100 active:scale-95"
-              >
-                Key Guide
-              </button>
-            </div>
-
+          {/* Bottom Utilities */}
+          <div className="bg-[var(--sidebar-bottom)] border-t border-[var(--border)] p-3 flex flex-col gap-2 shrink-0">
             <PWAInstallButton variant="sidebar" />
 
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onOpenExport('txt')}
-                className="akuru-ripple-host h-8 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors hover:border-[var(--orange)] hover:text-[var(--orange)] whitespace-nowrap"
+                className="h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-100 hover:bg-[var(--sidebar-hover)] whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
                 <span>Export .txt</span>
               </button>
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={() => onOpenExport('backup')}
-                className="akuru-ripple-host h-8 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors hover:border-[var(--violet)] hover:text-[#a89bfa] whitespace-nowrap"
+                className="h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-100 hover:bg-[var(--sidebar-hover)] whitespace-nowrap"
               >
                 <FileJson className="w-3.5 h-3.5 shrink-0" />
                 <span>Backup</span>
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-[11.5px] text-[var(--text-muted)] px-1">
+            <div className="flex items-center justify-between text-[11.5px] text-[var(--text-muted)] px-1.5 pt-0.5">
               <span className="font-mono-tabular">{conversations.length} saved</span>
               <button
                 type="button"
                 onClick={handleClearAllClick}
-                className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full cursor-pointer transition-all active:scale-90 ${
+                className={`text-[11.5px] font-medium px-2 py-0.5 rounded-md cursor-pointer transition-colors duration-100 ${
                   confirmClear
-                    ? 'bg-[#e85555] text-white akuru-pop'
-                    : 'text-[var(--text-muted)] hover:text-[#f06d6d] hover:bg-[var(--surface)]'
+                    ? 'bg-[var(--coral)] text-[var(--coral-text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--coral)] hover:bg-[var(--sidebar-hover)]'
                 }`}
               >
                 {confirmClear ? 'Confirm clear?' : 'Clear all'}

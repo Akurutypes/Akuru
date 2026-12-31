@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { spawnRipple } from '../utils/storage';
 
 interface PWAInstallButtonProps {
   variant?: 'sidebar' | 'navbar';
@@ -15,12 +14,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
 
   const baseClass =
     variant === 'sidebar'
-      ? 'akuru-ripple-host w-full h-8 rounded-full border border-[var(--border)] bg-[var(--accent-soft)] text-[var(--orange)] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-transform duration-150 active:scale-95 whitespace-nowrap'
-      : 'akuru-ripple-host h-9 px-3.5 rounded-full border border-[var(--orange)]/35 bg-[var(--accent-soft)] text-[var(--orange)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-transform duration-150 active:scale-95 whitespace-nowrap';
+      ? 'w-full h-8.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-soft)] text-[var(--accent)] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-100 whitespace-nowrap'
+      : 'h-9 px-3 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--accent)] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors duration-100 hover:bg-[var(--accent-soft)] whitespace-nowrap';
 
   if (isInstallable) {
     return (
-      <button type="button" onPointerDown={spawnRipple} onClick={install} className={baseClass}>
+      <button type="button" onClick={install} className={baseClass}>
         <Download className="w-3.5 h-3.5 shrink-0" />
         <span>Install app</span>
       </button>
@@ -32,7 +31,6 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
       <>
         <button
           type="button"
-          onPointerDown={spawnRipple}
           onClick={() => setShowIOSGuide(true)}
           className={baseClass}
         >
@@ -48,18 +46,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowIOSGuide(false);
             }}
-            className="fixed inset-0 z-70 bg-[#0c0e14]/70 md:bg-[#0c0e14]/55 md:backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-70 bg-black/50 flex items-center justify-center p-4"
           >
-            <div className="akuru-modal-enter w-full max-w-sm rounded-[20px] bg-[var(--surface)] border border-[var(--border)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.35)] flex flex-col gap-3">
+            <div className="akuru-modal-enter w-full max-w-sm rounded-xl bg-[var(--surface)] border border-[var(--border)] p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h3 className="font-brand text-[17px] font-bold text-[var(--text)]">
+                <h3 className="font-brand text-[17px] font-semibold text-[var(--text)]">
                   Install Akuru
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Close"
-                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-soft)] cursor-pointer"
+                  className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-soft)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -76,7 +74,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-1 w-full py-2.5 rounded-[11px] bg-[var(--orange)] text-[var(--orange-text)] text-[13.5px] font-semibold cursor-pointer"
+                className="mt-1 w-full py-2.5 rounded-full bg-[var(--accent)] text-[var(--orange-text)] text-[13.5px] font-medium cursor-pointer"
               >
                 Got it
               </button>

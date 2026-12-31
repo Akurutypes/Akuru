@@ -30,7 +30,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: '3. Online English Translation (Optional)',
-        body: 'When you switch to English mode and type phrases not covered by the built-in offline dictionary, Akuru sends that query over HTTPS to the public MyMemory Translation API (api.mymemory.translated.net) to return a Sinhala translation. Please avoid entering sensitive passwords, banking details, or private personal identifiers in English mode.',
+        body: 'When you switch to English mode and type phrases not covered by the built-in offline dictionary, Akuru sends that query over HTTPS to online translation services (Google Translate, with MyMemory as a fallback) to return an accurate Sinhala translation. Please avoid entering sensitive passwords, banking details, or private personal identifiers in English mode.',
       },
       {
         heading: '4. Emoji & Font Assets',
@@ -94,7 +94,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: '3. Availability & External Services',
-        body: 'Online English translation depends on third-party API availability and rate limits (MyMemory). Offline Singlish conversion remains available independently without an internet connection.',
+        body: 'Online English translation depends on third-party service availability and rate limits (Google Translate and MyMemory fallback). Offline Singlish conversion remains available independently without an internet connection.',
       },
       {
         heading: '4. Backups & Responsibility',

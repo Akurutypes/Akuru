@@ -139,9 +139,9 @@ export const ExportModal: React.FC<ExportModalProps> = React.memo(({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-55 bg-[#0c0e14]/70 md:bg-[#0c0e14]/55 md:backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-55 bg-black/50 flex items-center justify-center p-4"
     >
-      <div className="akuru-modal-enter w-full max-w-[560px] max-h-[88dvh] bg-[var(--surface)] border border-[var(--border)] rounded-[20px] shadow-[0_14px_36px_rgba(0,0,0,0.35)] p-5 flex flex-col gap-3.5">
+      <div className="akuru-modal-enter w-full max-w-[560px] max-h-[88dvh] bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 flex flex-col gap-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 id="exportTitle" className="font-brand text-[18px] font-bold text-[var(--text)]">
             Export &amp; Backup

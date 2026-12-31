@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { LayoutGrid, Menu, Moon, Sun } from 'lucide-react';
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
 import type { TabName, Theme } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -29,79 +30,64 @@ export const Navbar: React.FC<NavbarProps> = React.memo(({
   onNavigate,
   onOpenBackup,
 }) => {
-  const [spin, setSpin] = useState(false);
-
-  const handleTheme = () => {
-    setSpin(true);
-    window.setTimeout(() => setSpin(false), 320);
-    onToggleTheme();
-  };
+  const { setItemRef, indicatorStyle } = useSlidingIndicator<NavSection>(activeNav);
 
   return (
-    <header
-      className="akuru-sticky-nav pt-safe sticky top-0 z-30 border-b border-[var(--border)] md:backdrop-blur-xl md:transition-colors md:duration-250"
-      style={{ background: 'var(--nav-bg)' }}
-    >
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 h-[64px] flex items-center justify-between gap-4 sm:gap-8">
-        {/* Zone 1: Brand wordmark (+ mobile drawer trigger) */}
-        <div className="flex items-center gap-3 shrink-0">
+    <header className="akuru-sticky-nav pt-safe sticky top-0 z-30 border-b border-[var(--border)]">
+      <div className="w-full max-w-[1200px] mx-auto px-3 sm:px-6 h-[56px] sm:h-[60px] flex items-center justify-between gap-4 sm:gap-8">
+        {/* Zone 1: Menu button (mobile) + clean wordmark */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            title="Toggle drafts sidebar"
-            aria-label="Toggle drafts sidebar"
-            className="lg:hidden w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors hover:text-[var(--text)] hover:border-[var(--orange)]"
+            title="Menu"
+            aria-label="Toggle sidebar menu"
+            className="w-10 h-10 rounded-full text-[var(--text-muted)] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors duration-100 hover:bg-[var(--sidebar-hover)] hover:text-[var(--text)] active:bg-[var(--sidebar-hover)]"
           >
-            <Menu className="w-[18px] h-[18px]" />
+            <Menu className="w-5 h-5" />
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('converter')}
-            className="font-brand text-[21px] font-bold tracking-[0.06em] uppercase text-[var(--text)] cursor-pointer whitespace-nowrap shrink-0 transition-opacity hover:opacity-85"
+            className="font-brand text-[20px] font-semibold tracking-tight text-[var(--text)] cursor-pointer whitespace-nowrap shrink-0 transition-opacity hover:opacity-80 px-1"
           >
-            AKURU
+            Akuru
           </button>
         </div>
 
-        {/* Zone 2: Clean single-line text nav with reference orange wave underline */}
+        {/* Zone 2: Clean single-line text nav with GPU-sliding underline */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 lg:gap-9 h-full"
+          className="relative hidden md:flex items-center gap-6 lg:gap-8 h-full"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeNav === item.id;
             return (
               <button
                 key={item.id}
+                ref={setItemRef(item.id)}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`relative h-full px-1 inline-flex items-center text-[13.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                className={`relative h-full px-1 inline-flex items-center text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   isActive
-                    ? 'text-[var(--text)] font-semibold'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] font-medium hover:text-[var(--text)]'
                 }`}
               >
                 <span>{item.label}</span>
-                {isActive && (
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 46 8"
-                    className="akuru-wave-in w-[46px] h-[8px] absolute -bottom-[1px] left-1/2 pointer-events-none"
-                  >
-                    <path
-                      d="M0 8C8 8 15 0 23 0C31 0 38 8 46 8Z"
-                      fill="#f17c4c"
-                    />
-                  </svg>
-                )}
               </button>
             );
           })}
+          <span
+            aria-hidden="true"
+            style={indicatorStyle}
+            className="h-[2.5px] rounded-t-full bg-[var(--accent)] absolute bottom-0 left-0 pointer-events-none"
+          />
         </nav>
 
         {/* Zone 3: Minimal utility actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <PWAInstallButton variant="navbar" />
 
           <button
@@ -109,30 +95,22 @@ export const Navbar: React.FC<NavbarProps> = React.memo(({
             onClick={onOpenBackup}
             title="Export & Backup"
             aria-label="Export and Backup"
-            className="akuru-btn-press w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] inline-flex items-center justify-center cursor-pointer shrink-0 hover:text-[var(--text)] hover:border-[var(--orange)]"
+            className="w-10 h-10 rounded-full text-[var(--text-muted)] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors duration-100 hover:bg-[var(--sidebar-hover)] hover:text-[var(--text)] active:bg-[var(--sidebar-hover)]"
           >
-            <LayoutGrid className="w-[16px] h-[16px] transition-transform duration-200 hover:rotate-90" />
+            <LayoutGrid className="w-[18px] h-[18px]" />
           </button>
 
           <button
             type="button"
-            onClick={handleTheme}
+            onClick={onToggleTheme}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label="Toggle theme"
-            className="akuru-btn-press w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] inline-flex items-center justify-center cursor-pointer shrink-0 hover:text-[var(--text)] hover:border-[var(--orange)]"
+            className="w-10 h-10 rounded-full text-[var(--text-muted)] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors duration-100 hover:bg-[var(--sidebar-hover)] hover:text-[var(--text)] active:bg-[var(--sidebar-hover)]"
           >
             {theme === 'dark' ? (
-              <Sun
-                className={`w-[16px] h-[16px] transition-transform duration-300 ${
-                  spin ? 'rotate-180' : ''
-                }`}
-              />
+              <Sun className="w-[18px] h-[18px]" />
             ) : (
-              <Moon
-                className={`w-[16px] h-[16px] transition-transform duration-300 ${
-                  spin ? 'rotate-180' : ''
-                }`}
-              />
+              <Moon className="w-[18px] h-[18px]" />
             )}
           </button>
         </div>

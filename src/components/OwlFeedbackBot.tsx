@@ -585,7 +585,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
         <div
           role="dialog"
           aria-label="Akuru Owl feedback chat"
-          className="owl-chat-enter w-[calc(100vw-24px)] max-w-[356px] max-h-[min(520px,74dvh)] rounded-[24px] border border-[var(--border-strong)] bg-[var(--surface)] md:bg-[var(--surface)]/98 md:backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.46)] flex flex-col overflow-hidden"
+          className="owl-chat-enter w-[calc(100vw-24px)] max-w-[356px] max-h-[min(520px,74dvh)] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-[var(--border)] bg-[var(--surface-soft)]/70 flex items-center justify-between gap-2">
@@ -903,7 +903,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
           <button
             type="button"
             onClick={handleToggleOpen}
-            className="owl-msg-enter hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)]/95 md:backdrop-blur-md px-3.5 py-2 text-[12.5px] font-semibold text-[var(--text)] shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer hover:border-[var(--orange)] transition-colors whitespace-nowrap"
+            className="owl-msg-enter hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--text)] cursor-pointer hover:bg-[var(--surface-soft)] transition-colors whitespace-nowrap"
           >
             <span>Rate or share ideas!</span>
           </button>
@@ -915,13 +915,13 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
           aria-expanded={open}
           aria-label={open ? 'Close Akuru Owl feedback chat' : 'Open Akuru Owl feedback chat'}
           title="Rate Akuru or share ideas"
-          className="owl-trigger relative w-[52px] h-[52px] sm:w-[62px] sm:h-[62px] rounded-full border-2 border-[var(--orange)]/80 bg-[var(--surface)] shadow-[0_10px_26px_rgba(0,0,0,0.42)] sm:shadow-[0_14px_34px_rgba(0,0,0,0.46)] flex items-center justify-center cursor-pointer transition-transform duration-200 hover:scale-108 active:scale-92 focus:outline-none focus:ring-3 focus:ring-[var(--accent-soft)]"
+          className="owl-trigger relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full border border-[var(--border-strong)] bg-[var(--surface)] flex items-center justify-center cursor-pointer transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
         >
           {/* Floating chirp/sparkle burst on click */}
           {burst && (
             <span
               key={burst.id}
-              className="owl-burst absolute -top-2 left-1/2 pointer-events-none rounded-full bg-[#191b22] border border-[var(--orange)]/70 px-2 py-0.5 text-[11px] font-bold text-[#f4f5f7] whitespace-nowrap shadow-md"
+              className="owl-burst absolute -top-2 left-1/2 pointer-events-none rounded-md bg-[#303134] border border-[#3c4043] px-2 py-0.5 text-[11px] font-medium text-[#e8eaed] whitespace-nowrap"
             >
               {burst.text}
             </span>

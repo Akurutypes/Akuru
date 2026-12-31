@@ -60,9 +60,9 @@ export const LegalModal: React.FC<LegalModalProps> = React.memo(({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-70 bg-black/75 md:bg-black/65 md:backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-70 bg-black/50 flex items-center justify-center p-4"
     >
-      <div className="akuru-modal-enter w-full max-w-[620px] max-h-[88dvh] bg-[var(--surface)] border border-[var(--border-strong)] rounded-[22px] shadow-[0_14px_40px_rgba(0,0,0,0.45)] p-5 flex flex-col gap-4">
+      <div className="akuru-modal-enter w-full max-w-[620px] max-h-[88dvh] bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-[11px] bg-[var(--accent-soft)] text-[var(--orange)] flex items-center justify-center shrink-0">

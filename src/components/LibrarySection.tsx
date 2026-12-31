@@ -8,6 +8,7 @@ import {
   HARD_DATA,
   SKIN_TONES,
 } from '../data/sinhalaLibrary';
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
 import type { EmojiGroupMap, EmojiItem, TabName, TapAction, WordCategory } from '../types';
 import {
   loadCachedEmojiGroups,
@@ -16,7 +17,6 @@ import {
   RECENT_EMOJIS_KEY,
   saveCachedEmojiGroups,
   SKIN_TONE_KEY,
-  spawnRipple,
 } from '../utils/storage';
 
 interface LibrarySectionProps {
@@ -94,11 +94,11 @@ function normalizeAndFilterEmojis(raw: unknown): {
   return { grouped, hiddenCount };
 }
 
-const WORD_CATS: { id: WordCategory; label: string; activeClass: string }[] = [
-  { id: 'letters', label: 'Letters & Conjuncts', activeClass: 'bg-[#7b6cf6] text-white' },
-  { id: 'halKombu', label: 'Hal & Kombu (් / ේ)', activeClass: 'bg-[#f17c4c] text-[#181210]' },
-  { id: 'words', label: 'Tricky Words', activeClass: 'bg-[#9677f2] text-white' },
-  { id: 'phrases', label: 'Greetings & Wishes', activeClass: 'bg-[#ec7d56] text-[#181210]' },
+const WORD_CATS: { id: WordCategory; label: string }[] = [
+  { id: 'letters', label: 'Letters & Conjuncts' },
+  { id: 'halKombu', label: 'Hal & Kombu' },
+  { id: 'words', label: 'Tricky Words' },
+  { id: 'phrases', label: 'Greetings & Wishes' },
 ];
 
 export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
@@ -143,8 +143,10 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
   }, [activeTab]);
 
   const allEmojisFlat = useMemo(() => Object.values(emojiGroups).flat(), [emojiGroups]);
+  const { setItemRef: setTabRef, indicatorStyle: tabIndicatorStyle } =
+    useSlidingIndicator<TabName>(uiTab, [emojiLoaded, allEmojisFlat.length]);
 
-  // Preserve outer window scroll strictly across any tab / sub-category switch (desktop only)
+  // Preserve outer window scroll strictly across switches on desktop only
   const keepWindowScroll = (fn: () => void) => {
     if (window.matchMedia('(max-width: 767px)').matches) {
       fn();
@@ -328,32 +330,30 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
   return (
     <section id="library" className="mb-10">
       {/* Section Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-3.5">
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="font-brand text-[19px] font-bold text-[var(--text)]">Library</h2>
-          <span className="text-[var(--border-strong)]" aria-hidden="true">
-            |
-          </span>
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="font-brand text-[18px] font-semibold text-[var(--text)]">Library</h2>
+          <span className="text-[var(--border-strong)]" aria-hidden="true">·</span>
           <span className="text-[12.5px] text-[var(--text-muted)]">
             {uiTab === 'words'
               ? 'Hard words & conjuncts'
               : uiTab === 'emoji'
-                ? 'Offline-ready emoji keyboard'
+                ? 'Offline emoji keyboard'
                 : 'Singlish key guide'}
           </span>
         </div>
 
-        {/* On tap switch */}
-        <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-muted)]">
+        {/* Clean On-tap segmented switch */}
+        <div className="inline-flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
           <span>On tap:</span>
-          <div className="inline-flex bg-[var(--surface)] border border-[var(--border)] p-0.5 rounded-full">
+          <div className="inline-flex bg-[var(--surface-soft)] border border-[var(--border)] p-0.5 rounded-lg">
             <button
               type="button"
               onClick={() => handleSelectTapAction('copy')}
-              className={`px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
+              className={`px-3 py-1 rounded-md text-[12px] font-medium cursor-pointer transition-colors duration-100 whitespace-nowrap ${
                 uiTapAction === 'copy'
-                  ? 'bg-[var(--orange)] text-[var(--orange-text)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  ? 'bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)] border border-transparent'
               }`}
             >
               Copy
@@ -361,10 +361,10 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
             <button
               type="button"
               onClick={() => handleSelectTapAction('add')}
-              className={`px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
+              className={`px-3 py-1 rounded-md text-[12px] font-medium cursor-pointer transition-colors duration-100 whitespace-nowrap ${
                 uiTapAction === 'add'
-                  ? 'bg-[var(--orange)] text-[var(--orange-text)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  ? 'bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)] border border-transparent'
               }`}
             >
               Insert
@@ -373,76 +373,56 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
         </div>
       </div>
 
-      {/* Main Library Card with stable height to stop page scroll jumping */}
-      <div className="akuru-card rounded-[22px] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
-        {/* Top Tabs */}
+      {/* Main Flat Library Card */}
+      <div className="akuru-card rounded-xl overflow-hidden flex flex-col min-w-0">
+        {/* Clean Google-style underline tabs with GPU-sliding bar */}
         <div
           role="tablist"
           aria-label="Reference library tabs"
-          className="flex gap-1.5 flex-wrap border-b border-[var(--border)] pb-3"
+          className="relative flex items-center gap-1 px-2 sm:px-4 border-b border-[var(--border)] overflow-x-auto thin-scroll h-[48px]"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={uiTab === 'words'}
-            onMouseDown={(e) => e.preventDefault()}
-            onPointerDown={spawnRipple}
-            onClick={() => handleSelectTab('words')}
-            className={`akuru-ripple-host px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
-              uiTab === 'words'
-                ? 'bg-[var(--orange)] text-[var(--orange-text)]'
-                : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
-            }`}
-          >
-            Hard Sinhala Words
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={uiTab === 'emoji'}
-            onMouseDown={(e) => e.preventDefault()}
-            onPointerDown={spawnRipple}
-            onClick={() => handleSelectTab('emoji')}
-            className={`akuru-ripple-host px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
-              uiTab === 'emoji'
-                ? 'bg-[#4bc3e8] text-[#0d1c24]'
-                : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
-            }`}
-          >
-            Emoji Keyboard
-            {emojiLoaded && allEmojisFlat.length > 0 && (
-              <span className="ml-1.5 font-mono-tabular text-[11.5px] opacity-80">
-                ({allEmojisFlat.length})
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={uiTab === 'guide'}
-            onMouseDown={(e) => e.preventDefault()}
-            onPointerDown={spawnRipple}
-            onClick={() => handleSelectTab('guide')}
-            className={`akuru-ripple-host px-4 py-2 rounded-full text-[13.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
-              uiTab === 'guide'
-                ? 'bg-[#7b6cf6] text-white'
-                : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
-            }`}
-          >
-            Typing Guide
-          </button>
+          {[
+            { id: 'words' as TabName, label: 'Hard Sinhala Words' },
+            {
+              id: 'emoji' as TabName,
+              label:
+                emojiLoaded && allEmojisFlat.length > 0
+                  ? `Emoji Keyboard (${allEmojisFlat.length})`
+                  : 'Emoji Keyboard',
+            },
+            { id: 'guide' as TabName, label: 'Typing Guide' },
+          ].map((t) => {
+            const isActive = uiTab === t.id;
+            return (
+              <button
+                key={t.id}
+                ref={setTabRef(t.id)}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleSelectTab(t.id)}
+                className={`relative h-full px-3.5 text-[13.5px] cursor-pointer whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                  isActive
+                    ? 'text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] font-medium hover:text-[var(--text)]'
+                }`}
+              >
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+          <span
+            aria-hidden="true"
+            style={tabIndicatorStyle}
+            className="h-[2.5px] rounded-t-full bg-[var(--accent)] absolute bottom-0 left-0 pointer-events-none"
+          />
         </div>
 
-        {/* Stable content wrapper prevents height collapse & scroll clamping */}
-        <div className="min-h-[430px] flex flex-col gap-3.5 min-w-0">
+        {/* Content body */}
+        <div className="p-3.5 sm:p-5 min-h-[380px] flex flex-col gap-3.5 min-w-0">
           {/* Words Panel */}
-          <div
-            className={
-              activeTab === 'words'
-                ? 'akuru-tab-panel flex flex-col gap-3.5 min-w-0'
-                : 'hidden'
-            }
-          >
+          <div className={activeTab === 'words' ? 'akuru-tab-panel flex flex-col gap-3.5 min-w-0' : 'hidden'}>
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
               <div className="flex gap-1.5 flex-wrap">
                 {WORD_CATS.map((cat) => (
@@ -451,10 +431,10 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSelectWordCat(cat.id)}
-                    className={`px-3 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-95 ${
+                    className={`px-3 py-1.5 rounded-lg text-[12.5px] font-medium cursor-pointer whitespace-nowrap border transition-colors duration-100 ${
                       uiWordCat === cat.id
-                        ? cat.activeClass
-                        : 'bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                        : 'bg-[var(--surface-soft)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
                     {cat.label}
@@ -466,8 +446,8 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                 type="search"
                 value={wordSearch}
                 onChange={(e) => setWordSearch(e.target.value)}
-                placeholder="Search words or hints…"
-                className="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3.5 py-2 text-[16px] sm:text-[13px] min-w-[190px] max-w-full outline-none transition-all focus:border-[var(--orange)] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
+                placeholder="Search words or hints"
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3 py-1.5 text-[16px] sm:text-[13px] min-w-[190px] max-w-full outline-none focus:border-[var(--accent)] placeholder:text-[var(--text-muted)]"
               />
             </div>
 
@@ -477,13 +457,13 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                   No matching letters found for “{wordQ}”.
                 </div>
               ) : (
-                <div className="thin-scroll grid grid-cols-[repeat(auto-fill,minmax(195px,1fr))] gap-2.5 md:max-h-[410px] md:overflow-y-auto px-0.5 pb-1.5">
+                <div className="thin-scroll grid grid-cols-[repeat(auto-fill,minmax(195px,1fr))] gap-2.5 md:max-h-[410px] md:overflow-y-auto pb-1">
                   {filteredHalKombu.map((g) => (
                     <div
                       key={g.title}
-                      className="bg-[var(--surface-soft)] border border-[var(--border)] rounded-[16px] p-3 flex flex-col gap-2 md:transition-colors md:hover:border-[var(--orange)]/50"
+                      className="bg-[var(--surface-soft)] border border-[var(--border)] rounded-lg p-3 flex flex-col gap-2"
                     >
-                      <div className="font-mono-tabular text-[11px] font-semibold text-[var(--text-muted)]">
+                      <div className="text-[11.5px] font-medium text-[var(--text-muted)]">
                         <span className="font-si">{g.title}</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -492,12 +472,11 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                             key={`${g.title}-${ch}-${lbl}`}
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
-                            onPointerDown={spawnRipple}
                             onClick={() => keepWindowScroll(() => onItemTap(ch, false))}
-                            className="akuru-ripple-host flex-1 min-w-[46px] rounded-[11px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] pt-[7px] pb-[5px] px-1 font-si text-[21px] leading-tight cursor-pointer flex flex-col items-center transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--accent-soft)] md:hover:border-[var(--orange)] active:scale-90"
+                            className="flex-1 min-w-[46px] rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] pt-[6px] pb-[5px] px-1 font-si text-[21px] leading-tight cursor-pointer flex flex-col items-center transition-colors duration-100 hover:bg-[var(--accent-soft)] hover:border-[var(--accent)]/50 active:opacity-80"
                           >
                             <span>{ch}</span>
-                            <small className="font-mono-tabular text-[9px] text-[var(--text-muted)] mt-0.5">
+                            <small className="font-mono-tabular text-[9.5px] text-[var(--text-muted)] mt-0.5">
                               {lbl}
                             </small>
                           </button>
@@ -512,23 +491,22 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                 No matching items found for “{wordQ}”.
               </div>
             ) : (
-              <div className="thin-scroll flex flex-wrap gap-2.5 md:max-h-[390px] md:overflow-y-auto px-0.5 pb-1.5 content-start">
+              <div className="thin-scroll flex flex-wrap gap-2 md:max-h-[390px] md:overflow-y-auto pb-1 content-start">
                 {filteredWords.map(([text, hint]) => (
                   <button
                     key={`${text}-${hint}`}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onPointerDown={spawnRipple}
                     onClick={() => keepWindowScroll(() => onItemTap(text, false))}
-                    className={`akuru-ripple-host rounded-[14px] border border-[var(--border)] bg-[var(--chip-bg)] text-[var(--text)] font-si font-medium leading-tight cursor-pointer inline-flex flex-col items-center transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--chip-hover)] md:hover:border-[var(--orange)] md:hover:-translate-y-0.5 active:scale-92 ${
+                    className={`rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] font-si font-medium leading-tight cursor-pointer inline-flex flex-col items-center transition-colors duration-100 hover:bg-[var(--accent-soft)] hover:border-[var(--accent)]/50 active:opacity-80 ${
                       wordCat === 'letters'
-                        ? 'min-w-[62px] pt-2.5 pb-[7px] px-2.5 text-[22px]'
-                        : 'py-2.5 px-4 text-[16px]'
+                        ? 'min-w-[60px] pt-2.5 pb-[7px] px-2.5 text-[22px]'
+                        : 'py-2 px-3.5 text-[15.5px]'
                     }`}
                   >
                     <span>{text}</span>
                     {hint && (
-                      <small className="font-mono-tabular text-[10px] text-[var(--text-muted)] mt-0.5 font-medium">
+                      <small className="font-mono-tabular text-[10px] text-[var(--text-muted)] mt-0.5 font-normal">
                         {hint}
                       </small>
                     )}
@@ -538,178 +516,169 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
             )}
           </div>
 
-          {/* Emoji Panel (mounts on first visit, stays mounted to preserve state & scroll) */}
+          {/* Emoji Panel (mounts on first visit) */}
           {(visitedTabs.emoji || activeTab === 'emoji') && (
-          <div
-            className={
-              activeTab === 'emoji'
-                ? 'akuru-tab-panel flex flex-col gap-3 min-w-0'
-                : 'hidden'
-            }
-          >
-            <div className="flex items-center justify-between gap-2.5 flex-wrap">
-              <input
-                type="search"
-                value={emojiSearch}
-                onChange={(e) => {
-                  setEmojiSearch(e.target.value);
-                  setShowAllSearchEmojis(false);
-                }}
-                placeholder="Search all emojis (e.g. heart, cat, flag)…"
-                className="flex-1 min-w-[180px] max-w-[360px] rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3.5 py-2 text-[16px] sm:text-[13px] outline-none transition-all focus:border-[#4bc3e8] placeholder:text-[var(--text-muted)] placeholder:opacity-75"
-              />
+            <div className={activeTab === 'emoji' ? 'akuru-tab-panel flex flex-col gap-3 min-w-0' : 'hidden'}>
+              <div className="flex items-center justify-between gap-2.5 flex-wrap">
+                <input
+                  type="search"
+                  value={emojiSearch}
+                  onChange={(e) => {
+                    setEmojiSearch(e.target.value);
+                    setShowAllSearchEmojis(false);
+                  }}
+                  placeholder="Search emojis (e.g. heart, cat, flag)"
+                  className="flex-1 min-w-[180px] max-w-[340px] rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] px-3 py-1.5 text-[16px] sm:text-[13px] outline-none focus:border-[var(--accent)] placeholder:text-[var(--text-muted)]"
+                />
 
-              <div className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] shrink-0">
-                <span>Tone:</span>
-                {SKIN_TONES.map((t) => (
-                  <button
-                    key={t.label}
-                    type="button"
-                    title={t.label}
-                    aria-label={`Skin tone: ${t.label}`}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleToneChange(t.mod)}
-                    className={`w-[22px] h-[22px] rounded-full border-2 cursor-pointer transition-transform duration-150 hover:scale-110 ${
-                      activeTone === t.mod
-                        ? 'border-[#4bc3e8] scale-115'
-                        : 'border-transparent'
-                    }`}
-                    style={{ background: t.dot }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="thin-scroll flex gap-1.5 w-full overflow-x-auto pb-1.5">
-              {emojiCategories.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() =>
-                    keepWindowScroll(() => {
-                      setEmojiSearch('');
-                      setActiveEmojiCat(name);
-                      if (emojiScrollRef.current) emojiScrollRef.current.scrollTop = 0;
-                    })
-                  }
-                  className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-[background-color,color,transform] duration-150 active:scale-95 ${
-                    activeEmojiCat === name && !emojiQ
-                      ? 'bg-[#4bc3e8] text-[#0d1c24]'
-                      : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  <span className="font-emoji text-[15px] leading-none">
-                    {CAT_ICONS[name] || '🔹'}
-                  </span>
-                  <span>{name.split(' & ')[0]}</span>
-                </button>
-              ))}
-            </div>
-
-            <div
-              ref={emojiScrollRef}
-              className="akuru-soft-shadow thin-scroll w-full h-[350px] overflow-y-auto overflow-x-hidden p-2.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface-soft)]"
-            >
-              <div className="flex items-center justify-between gap-2 px-1 pb-2.5 text-[12px] font-semibold text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1.5">
-                  {emojiLoading || !emojiLoaded ? (
-                    <>
-                      <span>Loading emojis</span>
-                      <span className="akuru-dots inline-flex gap-[3px]" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    </>
-                  ) : (
-                    emojiSectionTitle
-                  )}
-                </span>
-                {emojiLoaded && (
-                  <span className="font-mono-tabular text-[11px] font-medium">
-                    {displayedEmojis.length} shown
-                    {hiddenCount > 0 && !emojiQ ? ` · ${hiddenCount} unsupported hidden` : ''}
-                  </span>
-                )}
-              </div>
-
-              {!emojiLoaded ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(42px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5 sm:gap-[7px]">
-                  {Array.from({ length: 42 }).map((_, i) => (
-                    <div key={i} className="emoji-skel h-[42px] sm:h-[46px] rounded-[11px]" />
+                <div className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] shrink-0">
+                  <span>Tone:</span>
+                  {SKIN_TONES.map((t) => (
+                    <button
+                      key={t.label}
+                      type="button"
+                      title={t.label}
+                      aria-label={`Skin tone: ${t.label}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleToneChange(t.mod)}
+                      className={`w-[22px] h-[22px] rounded-full border-2 cursor-pointer ${
+                        activeTone === t.mod ? 'border-[var(--accent)]' : 'border-transparent'
+                      }`}
+                      style={{ background: t.dot }}
+                    />
                   ))}
                 </div>
-              ) : displayedEmojis.length === 0 ? (
-                <div className="text-[var(--text-muted)] text-[13.5px] py-4 px-1">
-                  {activeEmojiCat === 'Recents' && !emojiQ
-                    ? 'Tap any emoji to save it here for quick access.'
-                    : 'No emojis matched your search.'}
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(42px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5 sm:gap-[7px]">
-                    {visibleEmojis.map((it, idx) => {
-                      const ch = applySkinTone(it);
-                      return (
-                        <button
-                          key={`${activeEmojiCat}-${ch}-${idx}`}
-                          type="button"
-                          title={it.name || ''}
-                          aria-label={it.name || ch}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => handleEmojiClick(ch)}
-                          className="emoji-btn-fast h-[42px] sm:h-[46px] w-full rounded-[11px] border border-transparent bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer sm:transition-all sm:duration-150 hover:bg-[var(--chip-hover)] hover:border-[#4bc3e8] sm:hover:scale-110 sm:hover:z-10 active:scale-90"
-                        >
-                          {ch}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {visibleEmojis.length < displayedEmojis.length && (
-                    <div className="flex justify-center pt-3 pb-1">
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setShowAllSearchEmojis(true)}
-                        className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-1.5 text-[12px] font-semibold text-[var(--text)] hover:border-[#4bc3e8] cursor-pointer"
-                      >
-                        Show all {displayedEmojis.length} emojis
-                      </button>
-                    </div>
+              </div>
+
+              <div className="thin-scroll flex gap-1.5 w-full overflow-x-auto pb-1">
+                {emojiCategories.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() =>
+                      keepWindowScroll(() => {
+                        setEmojiSearch('');
+                        setActiveEmojiCat(name);
+                        if (emojiScrollRef.current) emojiScrollRef.current.scrollTop = 0;
+                      })
+                    }
+                    className={`rounded-lg px-2.5 py-1.5 text-[12px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors duration-100 ${
+                      activeEmojiCat === name && !emojiQ
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                        : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <span className="font-emoji text-[14px] leading-none">
+                      {CAT_ICONS[name] || '🔹'}
+                    </span>
+                    <span>{name.split(' & ')[0]}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div
+                ref={emojiScrollRef}
+                className="thin-scroll w-full h-[350px] overflow-y-auto overflow-x-hidden p-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)]"
+              >
+                <div className="flex items-center justify-between gap-2 px-1 pb-2 text-[12px] font-medium text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    {emojiLoading || !emojiLoaded ? (
+                      <>
+                        <span>Loading emojis</span>
+                        <span className="akuru-dots inline-flex gap-[3px]" aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      </>
+                    ) : (
+                      emojiSectionTitle
+                    )}
+                  </span>
+                  {emojiLoaded && (
+                    <span className="font-mono-tabular text-[11px]">
+                      {displayedEmojis.length} shown
+                      {hiddenCount > 0 && !emojiQ ? ` · ${hiddenCount} unsupported hidden` : ''}
+                    </span>
                   )}
-                </>
-              )}
+                </div>
+
+                {!emojiLoaded ? (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(42px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5">
+                    {Array.from({ length: 42 }).map((_, i) => (
+                      <div key={i} className="emoji-skel h-[42px] sm:h-[46px] rounded-md" />
+                    ))}
+                  </div>
+                ) : displayedEmojis.length === 0 ? (
+                  <div className="text-[var(--text-muted)] text-[13.5px] py-4 px-1">
+                    {activeEmojiCat === 'Recents' && !emojiQ
+                      ? 'Tap any emoji to save it here for quick access.'
+                      : 'No emojis matched your search.'}
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(42px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5">
+                      {visibleEmojis.map((it, idx) => {
+                        const ch = applySkinTone(it);
+                        return (
+                          <button
+                            key={`${activeEmojiCat}-${ch}-${idx}`}
+                            type="button"
+                            title={it.name || ''}
+                            aria-label={it.name || ch}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => handleEmojiClick(ch)}
+                            className="emoji-btn-fast h-[42px] sm:h-[46px] w-full rounded-md bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer hover:bg-[var(--accent-soft)] active:opacity-75"
+                          >
+                            {ch}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {visibleEmojis.length < displayedEmojis.length && (
+                      <div className="flex justify-center pt-3 pb-1">
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setShowAllSearchEmojis(true)}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 text-[12px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                        >
+                          Show all {displayedEmojis.length} emojis
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
           )}
 
           {/* Guide Panel (mounts on first visit) */}
           {(visitedTabs.guide || activeTab === 'guide') && (
-          <div
-            className={
-              activeTab === 'guide'
-                ? 'akuru-tab-panel grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-2.5 content-start'
-                : 'hidden'
-            }
-          >
-            {GUIDE_ITEMS.map(([k, v]) => (
-              <button
-                key={k}
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onPointerDown={spawnRipple}
-                onClick={() => keepWindowScroll(() => onItemTap(v.split(' / ')[0], false))}
-                title={`Tap to ${tapAction === 'copy' ? 'copy' : 'insert'} ${v.split(' / ')[0]}`}
-                className="akuru-ripple-host akuru-btn-press bg-[var(--surface-soft)] border border-[var(--border)] rounded-[14px] px-3.5 py-3 flex items-center justify-between cursor-pointer hover:border-[#7b6cf6]"
-              >
-                <span className="font-mono-tabular text-[12.5px] font-semibold text-[#a89bfa]">
-                  {k}
-                </span>
-                <span className="font-si text-[20px] text-[var(--text)]">{v}</span>
-              </button>
-            ))}
-          </div>
+            <div
+              className={
+                activeTab === 'guide'
+                  ? 'akuru-tab-panel grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-2 content-start'
+                  : 'hidden'
+              }
+            >
+              {GUIDE_ITEMS.map(([k, v]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => keepWindowScroll(() => onItemTap(v.split(' / ')[0], false))}
+                  title={`Tap to ${tapAction === 'copy' ? 'copy' : 'insert'} ${v.split(' / ')[0]}`}
+                  className="bg-[var(--surface-soft)] border border-[var(--border)] rounded-lg px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors duration-100 hover:bg-[var(--accent-soft)] hover:border-[var(--accent)]/50 active:opacity-80"
+                >
+                  <span className="font-mono-tabular text-[12.5px] font-semibold text-[var(--accent)]">
+                    {k}
+                  </span>
+                  <span className="font-si text-[20px] text-[var(--text)]">{v}</span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       </div>

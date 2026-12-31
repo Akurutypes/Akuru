@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ClipboardPaste, Copy, Download, Share2, Type } from 'lucide-react';
+import { Check, ClipboardPaste, Copy, Download, Share2, Type, X } from 'lucide-react';
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
 import type { ConverterMode } from '../types';
-import { spawnRipple } from '../utils/storage';
 import {
   getActiveWordAtCursor,
   getSinglishSuggestions,
@@ -41,7 +41,6 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
   statusLabel,
   statusLive,
   isLoading,
-  pulseSeq,
   inputRef,
   outputRef,
   onModeChange,
@@ -58,23 +57,21 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
   onShare,
 }) => {
   const [copiedDone, setCopiedDone] = useState(false);
-  const [pulsing, setPulsing] = useState(false);
-  const [inputPulsing, setInputPulsing] = useState(false);
+  const [uiMode, setUiMode] = useState<ConverterMode>(mode);
   const [cursorPos, setCursorPos] = useState<number>(inputValue.length);
   const copyTimerRef = useRef<number | null>(null);
-  const inputPulseTimerRef = useRef<number | null>(null);
-  const isMobileRef = useRef<boolean>(false);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const { setItemRef: setModeRef, indicatorStyle: modeIndicatorStyle } =
+    useSlidingIndicator<ConverterMode>(uiMode);
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const sync = () => {
-      isMobileRef.current = mq.matches;
-    };
-    sync();
-    mq.addEventListener?.('change', sync);
-    return () => mq.removeEventListener?.('change', sync);
-  }, []);
+    setUiMode(mode);
+  }, [mode]);
+
+  const handleSelectMode = (nextMode: ConverterMode) => {
+    setUiMode(nextMode);
+    onModeChange(nextMode);
+  };
 
   const handleTrackInputCursor = (el: HTMLTextAreaElement) => {
     const nextPos = el.selectionStart ?? el.value.length;
@@ -83,30 +80,10 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
   };
 
   useEffect(() => {
-    if (pulseSeq === 0 || isMobileRef.current) return;
-    setPulsing(false);
-    const raf = requestAnimationFrame(() => setPulsing(true));
-    const timer = window.setTimeout(() => setPulsing(false), 420);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
-  }, [pulseSeq]);
-
-  useEffect(() => {
     return () => {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      if (inputPulseTimerRef.current) window.clearTimeout(inputPulseTimerRef.current);
     };
   }, []);
-
-  const triggerTypingPulse = () => {
-    if (isMobileRef.current) return;
-    setInputPulsing(false);
-    requestAnimationFrame(() => setInputPulsing(true));
-    if (inputPulseTimerRef.current) window.clearTimeout(inputPulseTimerRef.current);
-    inputPulseTimerRef.current = window.setTimeout(() => setInputPulsing(false), 320);
-  };
 
   const wordCount = inputValue.trim() ? inputValue.trim().split(/\s+/).length : 0;
 
@@ -136,16 +113,12 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
 
   return (
     <section id="converter" className="mb-8">
-      {/* Section Header (echoes MOVEA "Continue Watching | 4 Movies") */}
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-3.5">
-        <div className="flex items-baseline gap-2.5 min-w-0">
-          <h2 className="font-brand text-[19px] font-bold text-[var(--text)]">Converter</h2>
-          <span className="text-[var(--border-strong)]" aria-hidden="true">
-            |
-          </span>
+      {/* Compact Converter Toolbar */}
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+        <div className="flex items-center gap-2 min-w-0 text-[13px]">
           <span
-            className={`text-[12.5px] font-medium inline-flex items-center gap-1.5 ${
-              statusLive ? 'text-[var(--orange)]' : 'text-[var(--text-muted)]'
+            className={`font-medium inline-flex items-center gap-1.5 ${
+              statusLive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
             }`}
           >
             <span>{statusLabel}</span>
@@ -156,6 +129,10 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
                 <i />
               </span>
             )}
+          </span>
+          <span className="text-[var(--border-strong)]" aria-hidden="true">·</span>
+          <span className="font-mono-tabular text-[12px] text-[var(--text-muted)]">
+            {wordCount} word{wordCount === 1 ? '' : 's'}
           </span>
         </div>
 
@@ -172,70 +149,75 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
             value={fontSize}
             onChange={(e) => onFontSizeChange(Number(e.target.value))}
             aria-label="Output font size"
-            className="akuru-slider w-[82px]"
+            className="akuru-slider w-[80px]"
           />
           <span className="font-mono-tabular w-[30px] text-right">{fontSize}px</span>
         </label>
       </div>
 
-      {/* Two-Column Card Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-stretch">
-        {/* Input Card */}
-        <div className="akuru-card rounded-[20px] sm:rounded-[22px] p-3.5 sm:p-5 flex flex-col gap-2.5 sm:gap-3 min-w-0">
-          <div className="flex items-center justify-between gap-2.5 flex-wrap">
+      {/* Google Translate–style two-pane converter card */}
+      <div className="akuru-card rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border)]">
+        {/* Input Pane */}
+        <div className="flex flex-col min-w-0 bg-[var(--surface)]">
+          {/* Underline Mode Tabs */}
+          <div className="flex items-center justify-between gap-2 px-3 sm:px-4 border-b border-[var(--border)] h-[46px]">
             <div
               role="tablist"
               aria-label="Converter mode"
-              className="inline-flex bg-[var(--surface-soft)] border border-[var(--border)] p-[3px] rounded-full gap-0.5"
+              className="relative flex items-center h-full gap-1"
             >
               <button
+                ref={setModeRef('singlish')}
                 type="button"
                 role="tab"
-                aria-selected={mode === 'singlish'}
-                onClick={() => onModeChange('singlish')}
-                className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
-                  mode === 'singlish'
-                    ? 'bg-[var(--orange)] text-[var(--orange-text)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                aria-selected={uiMode === 'singlish'}
+                onClick={() => handleSelectMode('singlish')}
+                className={`relative h-full px-3 text-[13.5px] cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+                  uiMode === 'singlish'
+                    ? 'text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] font-medium hover:text-[var(--text)]'
                 }`}
               >
-                Singlish
+                <span>Singlish</span>
               </button>
               <button
+                ref={setModeRef('english')}
                 type="button"
                 role="tab"
-                aria-selected={mode === 'english'}
-                onClick={() => onModeChange('english')}
-                className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap ${
-                  mode === 'english'
-                    ? 'bg-[var(--orange)] text-[var(--orange-text)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                aria-selected={uiMode === 'english'}
+                onClick={() => handleSelectMode('english')}
+                className={`relative h-full px-3 text-[13.5px] cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+                  uiMode === 'english'
+                    ? 'text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] font-medium hover:text-[var(--text)]'
                 }`}
               >
-                English
+                <span>English</span>
               </button>
+              <span
+                aria-hidden="true"
+                style={modeIndicatorStyle}
+                className="h-[2.5px] rounded-t-full bg-[var(--accent)] absolute bottom-0 left-0 pointer-events-none"
+              />
             </div>
 
             <button
               type="button"
-              onPointerDown={spawnRipple}
               onClick={onTrySample}
-              className="akuru-ripple-host text-[12px] font-semibold text-[#a89bfa] hover:text-white bg-[#7b6cf6]/16 hover:bg-[#7b6cf6]/28 border border-[#7b6cf6]/28 px-3 py-1.5 rounded-full cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-95 whitespace-nowrap"
+              className="text-[12.5px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] px-2.5 py-1 rounded-md cursor-pointer transition-colors duration-100 whitespace-nowrap"
             >
-              Try sample
+              Sample
             </button>
           </div>
 
+          {/* Input Textarea */}
           <textarea
             ref={inputRef}
             value={inputValue}
             onChange={(e) => {
-              setCursorPos((prev) => {
-                const nextPos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
-                return prev === nextPos ? prev : nextPos;
-              });
+              const nextPos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+              setCursorPos((prev) => (prev === nextPos ? prev : nextPos));
               onRecordSelection('input', e.currentTarget);
-              triggerTypingPulse();
               onInputChange(e.target.value);
             }}
             onKeyDown={(e) => {
@@ -252,39 +234,35 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
             onTouchEnd={(e) => handleTrackInputCursor(e.currentTarget)}
             placeholder={
               mode === 'singlish'
-                ? 'Type Singlish here… e.g. ayubowan! kohomadha? shrii lankaa'
-                : 'Type English here… e.g. Good morning friend, welcome to Sri Lanka!'
+                ? 'Type Singlish here (e.g. ayubowan, kohomada, shrii lanka)'
+                : 'Type English here (e.g. Good morning friend)'
             }
             spellCheck={false}
             aria-label={mode === 'singlish' ? 'Singlish input' : 'English input'}
-            className={`akuru-input-box w-full flex-1 min-h-[124px] sm:min-h-[172px] resize-y rounded-[14px] sm:rounded-[16px] px-3.5 py-2.5 sm:px-4 sm:py-3.5 font-mixed text-[16px] sm:text-[15.5px] leading-[1.55] sm:leading-[1.6] ${
-              inputPulsing ? 'typing-pulse' : ''
-            }`}
+            className="w-full flex-1 min-h-[136px] sm:min-h-[190px] resize-y bg-transparent text-[var(--text)] placeholder:text-[var(--lcd-placeholder)] px-4 py-3.5 font-mixed text-[16px] sm:text-[17px] leading-[1.55] outline-none"
           />
 
-          {/* Live Singlish Suggestions Strip */}
+          {/* Live Suggestions Strip */}
           {mode === 'singlish' && suggestions.length > 0 && (
             <div
               aria-label="Singlish word suggestions"
-              className="thin-scroll flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              className="thin-scroll flex items-center gap-1.5 overflow-x-auto px-3 pb-2"
             >
               {suggestions.map((s, idx) => (
                 <button
                   key={`${s.key}-${s.sinhala}`}
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
-                  onPointerDown={spawnRipple}
                   onClick={() => handleSelectSuggestion(s)}
                   title={`Replace with "${s.key}"`}
-                  style={{ animationDelay: `${idx * 28}ms` }}
-                  className={`akuru-chip-enter akuru-ripple-host akuru-btn-press shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-si text-[14px] leading-none cursor-pointer whitespace-nowrap ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-si text-[13.5px] leading-none cursor-pointer whitespace-nowrap transition-colors duration-100 ${
                     idx === 0
-                      ? 'bg-[var(--orange)] border-transparent text-[var(--orange-text)] font-semibold'
-                      : 'bg-[var(--surface-soft)] border-[var(--border)] text-[var(--text)] hover:border-[var(--violet)]'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent)]/45 text-[var(--accent)] font-medium'
+                      : 'bg-[var(--surface-soft)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--btn-neutral-hover)]'
                   }`}
                 >
                   <span>{s.sinhala}</span>
-                  <span className="font-mono-tabular text-[10px] opacity-75 font-normal">
+                  <span className="font-mono-tabular text-[10.5px] text-[var(--text-muted)]">
                     {s.key}
                   </span>
                 </button>
@@ -292,100 +270,88 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2.5 flex-wrap pt-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
+          {/* Input Action Bar */}
+          <div className="flex items-center justify-between gap-2 px-3 sm:px-4 h-[48px] border-t border-[var(--border)]">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onPointerDown={spawnRipple}
-                onClick={onClear}
-                className="akuru-ripple-host akuru-btn-press rounded-full px-4 py-2 text-[13px] font-semibold bg-[var(--btn-neutral)] border border-[var(--border)] text-[#f08b8b] cursor-pointer hover:bg-[#e86b6b]/20 hover:border-[#e86b6b]/40 whitespace-nowrap"
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onPointerDown={spawnRipple}
                 onClick={onPaste}
-                className="akuru-ripple-host akuru-btn-press inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer hover:bg-[var(--btn-neutral-hover)] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] cursor-pointer transition-colors duration-100 whitespace-nowrap"
               >
-                <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                <ClipboardPaste className="w-4 h-4 shrink-0" />
                 <span>Paste</span>
               </button>
+              {inputValue && (
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--coral)] hover:bg-[var(--sidebar-hover)] cursor-pointer transition-colors duration-100 whitespace-nowrap"
+                >
+                  <X className="w-4 h-4 shrink-0" />
+                  <span>Clear</span>
+                </button>
+              )}
             </div>
-            <span className="font-mono-tabular text-[12px] text-[var(--text-muted)]">
-              {wordCount} word{wordCount === 1 ? '' : 's'}
+            <span className="font-mono-tabular text-[11.5px] text-[var(--text-muted)]">
+              {inputValue.length} chars
             </span>
           </div>
         </div>
 
-        {/* Output Card */}
-        <div className="akuru-card rounded-[20px] sm:rounded-[22px] p-3.5 sm:p-5 flex flex-col gap-2.5 sm:gap-3 min-w-0">
-          <div className="flex items-center justify-between gap-2 min-h-[34px]">
-            <span className="font-brand text-[14.5px] font-bold text-[var(--text)]">
+        {/* Output Pane */}
+        <div className="flex flex-col min-w-0 bg-[var(--lcd-bg)]">
+          <div className="flex items-center justify-between gap-2 px-4 border-b border-[var(--border)] h-[46px]">
+            <span className="text-[13.5px] font-semibold text-[var(--text)]">
               Sinhala Unicode
             </span>
-            <span className="font-mono-tabular text-[11.5px] text-[var(--text-muted)]">
-              Clean plain text
-            </span>
+            <span className="text-[12px] text-[var(--text-muted)]">Plain text</span>
           </div>
 
-          <div className="relative flex-1 flex flex-col">
-            <textarea
-              ref={outputRef}
-              value={outputValue}
-              style={{ fontSize: `${fontSize}px` }}
-              onChange={(e) => {
-                onRecordSelection('output', e.currentTarget);
-                onOutputChange(e.target.value);
-              }}
-              onFocus={(e) => onRecordSelection('output', e.currentTarget)}
-              onClick={(e) => onRecordSelection('output', e.currentTarget)}
-              onKeyUp={(e) => onRecordSelection('output', e.currentTarget)}
-              onSelect={(e) => onRecordSelection('output', e.currentTarget)}
-              onMouseUp={(e) => onRecordSelection('output', e.currentTarget)}
-              onTouchEnd={(e) => onRecordSelection('output', e.currentTarget)}
-              placeholder="ආයුබෝවන්! කොහොමද? ශ්‍රී ලංකා"
-              aria-label="Sinhala Unicode output"
-              className={`akuru-lcd w-full flex-1 min-h-[124px] sm:min-h-[172px] resize-y block rounded-[14px] sm:rounded-[16px] px-3.5 py-2.5 sm:px-4 sm:py-3.5 font-si font-medium leading-[1.55] outline-none ${
-                pulsing ? 'pulse' : ''
-              } ${isLoading ? 'loading' : ''}`}
-            />
-            {isLoading && (
-              <div
-                aria-hidden="true"
-                className="translating-overlay absolute inset-0 rounded-[16px] pointer-events-none"
-              />
-            )}
-          </div>
+          <textarea
+            ref={outputRef}
+            value={outputValue}
+            style={{ fontSize: `${fontSize}px` }}
+            onChange={(e) => {
+              onRecordSelection('output', e.currentTarget);
+              onOutputChange(e.target.value);
+            }}
+            onFocus={(e) => onRecordSelection('output', e.currentTarget)}
+            onClick={(e) => onRecordSelection('output', e.currentTarget)}
+            onKeyUp={(e) => onRecordSelection('output', e.currentTarget)}
+            onSelect={(e) => onRecordSelection('output', e.currentTarget)}
+            onMouseUp={(e) => onRecordSelection('output', e.currentTarget)}
+            onTouchEnd={(e) => onRecordSelection('output', e.currentTarget)}
+            placeholder="ආයුබෝවන්! කොහොමද? ශ්‍රී ලංකා"
+            aria-label="Sinhala Unicode output"
+            className={`w-full flex-1 min-h-[136px] sm:min-h-[190px] resize-y block bg-transparent text-[var(--lcd-ink)] placeholder:text-[var(--lcd-placeholder)] px-4 py-3.5 font-si leading-[1.55] outline-none ${
+              isLoading ? 'opacity-60' : ''
+            }`}
+          />
 
-          <div className="flex items-center justify-between gap-2.5 flex-wrap pt-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Primary action styled like MOVEA's coral-orange "Watch Now" pill with frosted circular icon */}
+          {/* Output Action Bar */}
+          <div className="flex items-center justify-between gap-2 px-3 sm:px-4 h-[48px] border-t border-[var(--border)]">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={handleCopy}
-                className={`akuru-ripple-host akuru-btn-shadow inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-semibold bg-[var(--orange)] text-[var(--orange-text)] cursor-pointer transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--orange-hover)] md:hover:-translate-y-px active:scale-95 whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium bg-[var(--accent)] text-[var(--orange-text)] cursor-pointer transition-colors duration-100 hover:bg-[var(--orange-hover)] active:opacity-85 whitespace-nowrap ${
                   copiedDone ? 'akuru-btn-done' : ''
                 }`}
               >
-                <span className="w-7 h-7 rounded-full bg-white/30 inline-flex items-center justify-center shrink-0">
-                  {copiedDone ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </span>
-                <span>{copiedDone ? 'Copied!' : 'Copy Unicode'}</span>
+                {copiedDone ? (
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{copiedDone ? 'Copied' : 'Copy'}</span>
               </button>
 
               <button
                 type="button"
-                onPointerDown={spawnRipple}
                 onClick={onDownloadSingle}
                 title="Download this draft as .txt"
                 aria-label="Download this draft as .txt"
-                className="akuru-ripple-host inline-flex items-center justify-center rounded-full w-9 h-9 bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--btn-neutral-hover)] active:scale-90 shrink-0"
+                className="w-8 h-8 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center justify-center cursor-pointer transition-colors duration-100 shrink-0"
               >
                 <Download className="w-4 h-4" />
               </button>
@@ -393,16 +359,17 @@ export const ConverterWorkspace: React.FC<ConverterWorkspaceProps> = ({
               {canShare && (
                 <button
                   type="button"
-                  onPointerDown={spawnRipple}
                   onClick={onShare}
-                  className="akuru-ripple-host inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold bg-[var(--btn-neutral)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-[background-color,color,transform] duration-150 md:hover:bg-[var(--btn-neutral-hover)] active:scale-95 whitespace-nowrap"
+                  title="Share"
+                  aria-label="Share Sinhala text"
+                  className="w-8 h-8 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center justify-center cursor-pointer transition-colors duration-100 shrink-0"
                 >
-                  <Share2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Share</span>
+                  <Share2 className="w-4 h-4" />
                 </button>
               )}
             </div>
-            <span className="font-mono-tabular text-[12px] text-[var(--text-muted)]">
+
+            <span className="font-mono-tabular text-[11.5px] text-[var(--text-muted)]">
               {outputValue.length} chars
             </span>
           </div>

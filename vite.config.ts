@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: 'Akuru',
           description:
             'English & Singlish to Sinhala Unicode converter with saved conversations, hard Sinhala words, Hal & Kombu charts, and offline emoji keyboard.',
-          theme_color: '#17181c',
-          background_color: '#17181c',
+          theme_color: '#131314',
+          background_color: '#131314',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',

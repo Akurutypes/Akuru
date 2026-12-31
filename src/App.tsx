@@ -38,12 +38,10 @@ import {
   loadLegalConsent,
   loadStoredConversations,
   loadStoredFontSize,
-  loadStoredSidebarCollapsed,
   loadStoredTheme,
   persistConversations,
   persistFontSize,
   saveLegalConsent,
-  SIDEBAR_KEY,
   THEME_KEY,
 } from './utils/storage';
 
@@ -75,10 +73,7 @@ export default function App() {
   const [wordCat, setWordCat] = useState<WordCategory>('letters');
   const [tapAction, setTapAction] = useState<TapAction>('copy');
 
-  const [desktopCollapsed, setDesktopCollapsed] = useState<boolean>(() =>
-    loadStoredSidebarCollapsed()
-  );
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
   const [exportTab, setExportTab] = useState<'txt' | 'backup'>('txt');
 
@@ -121,6 +116,7 @@ export default function App() {
     output: { start: outputValue.length, end: outputValue.length },
   });
   const translateTimerRef = useRef<number | null>(null);
+  const translateAbortRef = useRef<AbortController | null>(null);
   const persistTimerRef = useRef<number | null>(null);
   const draftSaveTimerRef = useRef<number | null>(null);
   const drawerTimerRef = useRef<number | null>(null);
@@ -155,7 +151,7 @@ export default function App() {
     html.setAttribute('data-theme', theme);
     html.classList.toggle('dark', theme === 'dark');
     const metaTheme = document.getElementById('metaThemeColor');
-    if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#17181c' : '#f4f3ef');
+    if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#131314' : '#f8f9fa');
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -206,6 +202,7 @@ export default function App() {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+      if (translateAbortRef.current) translateAbortRef.current.abort();
       if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
     };
   }, []);
@@ -349,8 +346,13 @@ export default function App() {
   const runEnglishTranslation = useCallback(
     async (text: string, convId: string) => {
       const trimmed = text.trim();
+      if (translateAbortRef.current) {
+        translateAbortRef.current.abort();
+        translateAbortRef.current = null;
+      }
       if (!trimmed) {
         setOutputValue('');
+        latestOutputRef.current = '';
         setIsTranslating(false);
         setStatusLabel('Ready');
         setStatusLive(true);
@@ -358,27 +360,37 @@ export default function App() {
         return;
       }
 
+      const controller = new AbortController();
+      translateAbortRef.current = controller;
+
       setIsTranslating(true);
       setStatusLabel('Translating');
       setStatusLive(true);
       startProgress();
       try {
-        const result = await translateEnglishText(trimmed);
+        const result = await translateEnglishText(trimmed, controller.signal);
         if (
+          controller.signal.aborted ||
+          translateAbortRef.current !== controller ||
           modeRef.current !== 'english' ||
           latestInputRef.current.trim() !== trimmed ||
           activeConvIdRef.current !== convId
         ) {
           return;
         }
+        if (result.status === 'aborted') {
+          return;
+        }
         if (result.status === 'translated' && result.text) {
           setOutputValue(result.text);
+          latestOutputRef.current = result.text;
           setStatusLabel('Translated');
           setStatusLive(true);
           pulseOutput();
           saveDraft('english', text, result.text, convId);
         } else if (result.status === 'online' && result.text) {
           setOutputValue(result.text);
+          latestOutputRef.current = result.text;
           setStatusLabel('Online');
           setStatusLive(true);
           pulseOutput();
@@ -393,8 +405,11 @@ export default function App() {
           setStatusLive(false);
         }
       } finally {
-        setIsTranslating(false);
-        finishProgress();
+        if (translateAbortRef.current === controller) {
+          translateAbortRef.current = null;
+          setIsTranslating(false);
+          finishProgress();
+        }
       }
     },
     [finishProgress, pulseOutput, saveDraft, showToast, startProgress]
@@ -406,6 +421,10 @@ export default function App() {
       if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
 
       if (nextMode === 'singlish') {
+        if (translateAbortRef.current) {
+          translateAbortRef.current.abort();
+          translateAbortRef.current = null;
+        }
         const converted = singlishToSinhala(nextVal);
         setIsTranslating(false);
         if (converted !== latestOutputRef.current) {
@@ -417,18 +436,26 @@ export default function App() {
         setStatusLive(true);
         scheduleSaveDraft('singlish', nextVal, converted, convId);
       } else {
+        if (translateAbortRef.current) {
+          translateAbortRef.current.abort();
+          translateAbortRef.current = null;
+        }
         scheduleSaveDraft('english', nextVal, latestOutputRef.current, convId);
         if (!nextVal.trim()) {
           setIsTranslating(false);
           setOutputValue('');
+          latestOutputRef.current = '';
           setStatusLabel('Ready');
           setStatusLive(true);
           saveDraft('english', nextVal, '', convId);
           return;
         }
+        setIsTranslating(true);
+        setStatusLabel('Translating');
+        setStatusLive(true);
         translateTimerRef.current = window.setTimeout(() => {
           runEnglishTranslation(nextVal, convId);
-        }, 420);
+        }, 300);
       }
     },
     [pulseOutput, runEnglishTranslation, saveDraft, scheduleSaveDraft]
@@ -437,11 +464,17 @@ export default function App() {
   const applyConversation = useCallback(
     (conv: Conversation) => {
       if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+      if (translateAbortRef.current) {
+        translateAbortRef.current.abort();
+        translateAbortRef.current = null;
+      }
       setIsTranslating(false);
       setActiveConvId(conv.id);
       setMode(conv.mode || 'singlish');
       setInputValue(conv.input || '');
       setOutputValue(conv.output || '');
+      latestInputRef.current = conv.input || '';
+      latestOutputRef.current = conv.output || '';
       savedSelectionRef.current = {
         input: { start: (conv.input || '').length, end: (conv.input || '').length },
         output: { start: (conv.output || '').length, end: (conv.output || '').length },
@@ -458,7 +491,7 @@ export default function App() {
     flushPendingDraft();
     const current = conversationsRef.current.find((c) => c.id === activeConvIdRef.current);
     if (current && !current.input.trim() && !current.output.trim() && !current.customTitle) {
-      setMobileSidebarOpen(false);
+      setSidebarOpen(false);
       lastFocusedBoxRef.current = 'input';
       focusIfVisible(inputRef.current, latestInputRef.current.length);
       showToast('Ready — start typing your new draft');
@@ -467,7 +500,7 @@ export default function App() {
     const fresh = createEmptyConversation(modeRef.current);
     setConversations((prev) => [fresh, ...prev]);
     applyConversation(fresh);
-    setMobileSidebarOpen(false);
+    setSidebarOpen(false);
     requestAnimationFrame(() => {
       lastFocusedBoxRef.current = 'input';
       savedSelectionRef.current.input = { start: 0, end: 0 };
@@ -481,20 +514,14 @@ export default function App() {
       flushPendingDraft();
       const target = conversationsRef.current.find((c) => c.id === id);
       if (!target) return;
-      const isMobile = window.matchMedia('(max-width: 1023px)').matches;
-      if (isMobile) {
-        setMobileSidebarOpen(false);
-        if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
-        drawerTimerRef.current = window.setTimeout(() => {
-          drawerTimerRef.current = null;
-          startTransition(() => {
-            applyConversation(target);
-          });
-        }, 240);
-        return;
-      }
-      applyConversation(target);
-      setMobileSidebarOpen(false);
+      setSidebarOpen(false);
+      if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
+      drawerTimerRef.current = window.setTimeout(() => {
+        drawerTimerRef.current = null;
+        startTransition(() => {
+          applyConversation(target);
+        });
+      }, 210);
     },
     [applyConversation, flushPendingDraft]
   );
@@ -620,20 +647,7 @@ export default function App() {
   };
 
   const handleToggleSidebar = useCallback(() => {
-    const isMobile = window.matchMedia('(max-width: 1023px)').matches;
-    if (isMobile) {
-      setMobileSidebarOpen((v) => !v);
-    } else {
-      setDesktopCollapsed((prev) => {
-        const next = !prev;
-        try {
-          localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0');
-        } catch {
-          // Ignore storage error
-        }
-        return next;
-      });
-    }
+    setSidebarOpen((v) => !v);
   }, []);
 
   const scrollToElementIfNeeded = useCallback((elementId: string) => {
@@ -664,35 +678,37 @@ export default function App() {
 
   const handleQuickJumpLibrary = useCallback(
     (tab: TabName, cat?: WordCategory) => {
-      const isMobile = window.matchMedia('(max-width: 1023px)').matches;
-      if (isMobile) {
-        setMobileSidebarOpen(false);
-        if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
-        drawerTimerRef.current = window.setTimeout(() => {
-          drawerTimerRef.current = null;
-          startTransition(() => {
-            setActiveTab(tab);
-            setActiveNav(tab);
-            if (cat) setWordCat(cat);
-          });
-          requestAnimationFrame(() => scrollToElementIfNeeded('library'));
-        }, 250);
-        return;
-      }
-      startTransition(() => {
-        setActiveTab(tab);
-        setActiveNav(tab);
-        if (cat) setWordCat(cat);
-      });
-      scrollToElementIfNeeded('library');
+      setSidebarOpen(false);
+      if (drawerTimerRef.current) window.clearTimeout(drawerTimerRef.current);
+      drawerTimerRef.current = window.setTimeout(() => {
+        drawerTimerRef.current = null;
+        startTransition(() => {
+          setActiveTab(tab);
+          setActiveNav(tab);
+          if (cat) setWordCat(cat);
+        });
+        requestAnimationFrame(() => scrollToElementIfNeeded('library'));
+      }, 210);
     },
     [scrollToElementIfNeeded]
   );
 
   const handleModeChange = useCallback(
     (nextMode: ConverterMode) => {
+      if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+      if (translateAbortRef.current) {
+        translateAbortRef.current.abort();
+        translateAbortRef.current = null;
+      }
       setMode(nextMode);
       modeRef.current = nextMode;
+      if (nextMode === 'english' && latestInputRef.current.trim()) {
+        setOutputValue('');
+        latestOutputRef.current = '';
+        setIsTranslating(true);
+        setStatusLabel('Translating');
+        setStatusLive(true);
+      }
       requestAnimationFrame(() => {
         startTransition(() => {
           processInput(latestInputRef.current, nextMode);
@@ -740,10 +756,15 @@ export default function App() {
 
   const handleClear = () => {
     if (translateTimerRef.current) window.clearTimeout(translateTimerRef.current);
+    if (translateAbortRef.current) {
+      translateAbortRef.current.abort();
+      translateAbortRef.current = null;
+    }
     setIsTranslating(false);
     setInputValue('');
     latestInputRef.current = '';
     setOutputValue('');
+    latestOutputRef.current = '';
     savedSelectionRef.current = {
       input: { start: 0, end: 0 },
       output: { start: 0, end: 0 },
@@ -871,12 +892,12 @@ export default function App() {
     () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
     []
   );
-  const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+  const handleCloseSidebar = useCallback(() => setSidebarOpen(false), []);
   const handleOpenExport = useCallback(
     (tab: 'txt' | 'backup') => {
       flushPendingDraft();
       setExportTab(tab);
-      setMobileSidebarOpen(false);
+      setSidebarOpen(false);
       setExportOpen(true);
     },
     [flushPendingDraft]
@@ -916,14 +937,12 @@ export default function App() {
         />
       </div>
 
-      {/* Left Sidebar */}
+      {/* Slide-out Navigation Drawer */}
       <Sidebar
         conversations={conversations}
         activeConvId={activeConvId}
-        desktopCollapsed={desktopCollapsed}
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={handleCloseMobileSidebar}
-        onToggleSidebar={handleToggleSidebar}
+        open={sidebarOpen}
+        onClose={handleCloseSidebar}
         onNewConversation={handleNewConversation}
         onSelectConversation={handleSelectConversation}
         onQuickCopyDraft={handleQuickCopyDraft}
@@ -945,34 +964,31 @@ export default function App() {
           onOpenBackup={handleOpenBackup}
         />
 
-        <main className="w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 flex-1">
-          {/* Compact Hero Banner (echoes MOVEA "THE OUTPOST" banner) */}
-          <section className="akuru-hero-banner rounded-[20px] sm:rounded-[22px] px-4 py-3.5 sm:px-7 sm:py-6 mb-4 sm:mb-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        <main className="w-full max-w-[1200px] mx-auto px-3 sm:px-6 pt-4 sm:pt-6 flex-1">
+          {/* Clean minimal page header (Google Translate style) */}
+          <section className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
             <div className="min-w-0">
-              <h1 className="font-brand font-bold tracking-tight text-[clamp(20px,3vw,30px)] text-white leading-tight [text-wrap:balance]">
+              <h1 className="font-brand font-semibold tracking-tight text-[clamp(21px,2.8vw,28px)] text-[var(--text)] leading-tight [text-wrap:balance]">
                 English &amp; Singlish to Sinhala
               </h1>
-              <p className="mt-1 text-[13px] sm:text-[13.5px] text-white/70 max-w-[540px] leading-relaxed">
-                Live Sinhala Unicode conversion with word suggestions, offline emoji keyboard, and
-                private local backups.
+              <p className="mt-0.5 text-[13px] sm:text-[14px] text-[var(--text-muted)] max-w-[560px]">
+                Instant Sinhala Unicode conversion with offline Singlish typing, word suggestions, and emoji keyboard.
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleTrySample}
-                className="inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 bg-[#f17c4c] text-[#181210] text-[13px] font-semibold cursor-pointer transition-all hover:bg-[#ff8e5e] active:scale-95 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 bg-[var(--accent)] text-[var(--orange-text)] text-[13px] font-medium cursor-pointer transition-colors duration-100 hover:bg-[var(--orange-hover)] active:opacity-85 whitespace-nowrap"
               >
-                <span className="w-7 h-7 rounded-full bg-white/30 inline-flex items-center justify-center">
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
                 <span>Try sample</span>
               </button>
               <button
                 type="button"
                 onClick={handleNewConversation}
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 bg-white/10 text-white border border-white/15 text-[13px] font-semibold cursor-pointer transition-all hover:bg-white/16 active:scale-95 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] text-[13px] font-medium cursor-pointer transition-colors duration-100 hover:bg-[var(--surface-soft)] active:opacity-85 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New draft</span>
@@ -1143,16 +1159,16 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Toast Notification (lifted above cookie bar when visible) */}
+      {/* Clean Snackbar Toast */}
       <div
         role="status"
         aria-live="polite"
-        className={`fixed left-1/2 z-75 px-5 py-2.5 rounded-full bg-[#191b22] text-[#f4f5f7] border border-[#f17c4c]/70 font-si text-[13.5px] font-semibold shadow-[0_10px_24px_rgba(0,0,0,0.42)] pointer-events-none whitespace-nowrap transition-[opacity,transform] duration-200 will-change-[opacity,transform] ${
+        className={`fixed left-1/2 z-75 px-4 py-2.5 rounded-lg bg-[#303134] text-[#e8eaed] font-si text-[13px] font-medium pointer-events-none whitespace-nowrap transition-[opacity,transform] duration-150 ${
           showConsentBanner ? 'bottom-[120px] md:bottom-[92px]' : 'bottom-6'
         } ${
           toastVisible
-            ? 'opacity-100 -translate-x-1/2 translate-y-0 scale-100'
-            : 'opacity-0 -translate-x-1/2 translate-y-4 scale-95'
+            ? 'opacity-100 -translate-x-1/2 translate-y-0'
+            : 'opacity-0 -translate-x-1/2 translate-y-3'
         }`}
       >
         {toastMsg}
