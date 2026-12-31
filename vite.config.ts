@@ -49,6 +49,10 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          globIgnores: [
+            '**/assets/aistudio/image_*.png',
+            '**/assets/aistudio/c52d8bfc*',
+          ],
           navigateFallback: null,
           runtimeCaching: [
             {
@@ -121,6 +125,10 @@ export default defineConfig(() => {
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
+    build: {
+      target: 'es2020',
+      cssMinify: true,
+    },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },

@@ -134,6 +134,12 @@ const SINGLISH_DICT: [string, string][] = [
   ['kaalE', 'කාලේ'],
 ];
 
+const SINGLISH_DICT_INDEXED: [string, string, string][] = SINGLISH_DICT.map(([k, si]) => [
+  k,
+  si,
+  k.toLowerCase(),
+]);
+
 const VARIANT_RULES: [RegExp, string][] = [
   [/d(?!h)/, 'dh'],
   [/dh/, 'd'],
@@ -195,8 +201,8 @@ export function getSinglishSuggestions(rawWord: string, limit = 6): SinglishSugg
 
   // 1. Dictionary exact / prefix matches (prioritize shorter/closer completions)
   const dictMatches: [string, string, number][] = [];
-  for (const [k, si] of SINGLISH_DICT) {
-    const kl = k.toLowerCase();
+  for (let i = 0; i < SINGLISH_DICT_INDEXED.length; i++) {
+    const [k, si, kl] = SINGLISH_DICT_INDEXED[i];
     if (kl === lower) {
       dictMatches.push([k, si, 0]);
     } else if (kl.startsWith(lower)) {
@@ -207,7 +213,8 @@ export function getSinglishSuggestions(rawWord: string, limit = 6): SinglishSugg
   }
   dictMatches.sort((a, b) => a[2] - b[2]);
 
-  for (const [k, si] of dictMatches) {
+  for (let i = 0; i < dictMatches.length; i++) {
+    const [k, si] = dictMatches[i];
     if (si !== exactLive || k.toLowerCase() !== lower) {
       pushUnique(k, si, 'word');
     }

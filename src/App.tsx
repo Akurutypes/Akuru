@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { AboutGuideSection } from './components/AboutGuideSection';
 import { ConverterWorkspace } from './components/ConverterWorkspace';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
-import { ExportModal } from './components/ExportModal';
-import { LegalModal } from './components/LegalModal';
 import { LibrarySection } from './components/LibrarySection';
 import { Navbar, type NavSection } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { OwlFeedbackBot } from './components/OwlFeedbackBot';
 import { Sidebar } from './components/Sidebar';
+
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const LegalModal = lazy(() =>
+  import('./components/LegalModal').then((m) => ({ default: m.LegalModal }))
+);
+const OwlFeedbackBot = lazy(() =>
+  import('./components/OwlFeedbackBot').then((m) => ({ default: m.OwlFeedbackBot }))
+);
 import type { LegalTab } from './data/legalContent';
 import type {
   Conversation,
@@ -79,6 +86,21 @@ export default function App() {
   const [showConsentBanner, setShowConsentBanner] = useState<boolean>(() => !loadLegalConsent());
   const [legalOpen, setLegalOpen] = useState<boolean>(false);
   const [legalTab, setLegalTab] = useState<LegalTab>('privacy');
+  const [owlReady, setOwlReady] = useState<boolean>(false);
+
+  useEffect(() => {
+    type IdleWin = Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const w = window as IdleWin;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(() => setOwlReady(true), { timeout: 1400 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setOwlReady(true), 900);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Toast
   const [toastMsg, setToastMsg] = useState<string>('');
@@ -1033,24 +1055,32 @@ export default function App() {
         </footer>
       </div>
 
-      <ExportModal
-        open={exportOpen}
-        initialTab={exportTab}
-        txtContent={exportText}
-        conversations={conversations}
-        theme={theme}
-        fontSize={fontSize}
-        onClose={() => setExportOpen(false)}
-        onRestore={handleRestoreBackup}
-        onNotify={showToast}
-      />
+      {exportOpen && (
+        <Suspense fallback={null}>
+          <ExportModal
+            open={exportOpen}
+            initialTab={exportTab}
+            txtContent={exportText}
+            conversations={conversations}
+            theme={theme}
+            fontSize={fontSize}
+            onClose={() => setExportOpen(false)}
+            onRestore={handleRestoreBackup}
+            onNotify={showToast}
+          />
+        </Suspense>
+      )}
 
-      <LegalModal
-        open={legalOpen}
-        initialTab={legalTab}
-        onClose={() => setLegalOpen(false)}
-        onNotify={showToast}
-      />
+      {legalOpen && (
+        <Suspense fallback={null}>
+          <LegalModal
+            open={legalOpen}
+            initialTab={legalTab}
+            onClose={() => setLegalOpen(false)}
+            onNotify={showToast}
+          />
+        </Suspense>
+      )}
 
       <CookieConsentBanner
         visible={showConsentBanner}
@@ -1061,7 +1091,11 @@ export default function App() {
 
       <OfflineIndicator />
 
-      <OwlFeedbackBot lifted={showConsentBanner} onNotify={showToast} />
+      {owlReady && (
+        <Suspense fallback={null}>
+          <OwlFeedbackBot lifted={showConsentBanner} onNotify={showToast} />
+        </Suspense>
+      )}
 
       {/* Toast Notification (lifted above cookie bar when visible) */}
       <div

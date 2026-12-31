@@ -146,20 +146,24 @@
 
 /* Animations */
 @keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(12px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes modalPopIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes tabFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes chipPopIn {
-  from { opacity: 0; transform: translateY(5px) scale(0.94); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes cardEnter {
-  from { opacity: 0; transform: translateX(-10px) scale(0.98); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  from { opacity: 0; transform: translate3d(-8px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes waveSlideIn {
   from { opacity: 0; transform: translateX(-50%) scaleX(0.4); }
@@ -220,6 +224,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
+  contain: layout style;
   transition:
     background 0.26s ease,
     border-color 0.24s ease,
@@ -304,13 +309,17 @@
 }
 
 .akuru-tab-panel {
-  animation: tabFadeIn 0.24s var(--ease-spring);
+  animation: tabFadeIn 0.2s var(--ease-spring);
+}
+.akuru-modal-enter {
+  animation: modalPopIn 0.19s var(--ease-spring);
+  will-change: transform, opacity;
 }
 .akuru-chip-enter {
-  animation: chipPopIn 0.22s var(--ease-spring) backwards;
+  animation: chipPopIn 0.18s var(--ease-spring) backwards;
 }
 .akuru-draft-enter {
-  animation: cardEnter 0.28s var(--ease-spring) backwards;
+  animation: cardEnter 0.22s var(--ease-spring) backwards;
 }
 .akuru-wave-in {
   animation: waveSlideIn 0.28s var(--ease-spring) forwards;
@@ -639,13 +648,13 @@
 @media (max-width: 767px) {
   :root {
     --nav-bg: rgba(23, 24, 28, 0.98);
-    --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.22);
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.18);
     --shadow-soft: none;
     --shadow-btn: none;
   }
   [data-theme="light"] {
     --nav-bg: rgba(244, 243, 239, 0.98);
-    --shadow-card: 0 2px 8px rgba(24, 25, 32, 0.06);
+    --shadow-card: 0 2px 6px rgba(24, 25, 32, 0.05);
   }
   body {
     transition: none;
@@ -658,23 +667,42 @@
   .akuru-lcd,
   .akuru-soft-shadow {
     box-shadow: none;
-    transition: border-color 0.14s ease;
+    transition: border-color 0.12s ease;
   }
   .akuru-input-box:focus,
   .akuru-lcd:focus {
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    box-shadow: none;
+    border-color: var(--orange);
   }
+  /* Keep GPU-only (transform + opacity) animations crisp and smooth on old phones,
+     while turning off repaint-heavy box-shadow, shimmer, and infinite idle loops. */
   .akuru-input-box.typing-pulse,
   .akuru-lcd.pulse,
   .akuru-count-tick,
-  .akuru-chip-enter,
-  .akuru-draft-enter,
-  .akuru-tab-panel,
   .akuru-wave-in,
   .owl-idle,
   .owl-eye,
   .emoji-skel {
     animation: none !important;
+  }
+  .akuru-tab-panel {
+    animation: tabFadeIn 0.16s ease-out;
+    will-change: transform, opacity;
+  }
+  .akuru-chip-enter {
+    animation: chipPopIn 0.14s ease-out;
+    animation-delay: 0ms !important;
+  }
+  .akuru-draft-enter {
+    animation: none;
+  }
+  .akuru-slide-up {
+    animation: fadeSlideUp 0.2s ease-out;
+    will-change: transform, opacity;
+  }
+  .akuru-modal-enter {
+    animation: modalPopIn 0.17s ease-out;
+    will-change: transform, opacity;
   }
   .emoji-skel {
     background: var(--shimmer-base);
@@ -682,11 +710,11 @@
   .akuru-hero-banner {
     animation: none;
     background: linear-gradient(125deg, #21222b 0%, #191a21 62%, #241d1b 100%);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
   }
   [data-theme="light"] .akuru-hero-banner {
     background: linear-gradient(125deg, #252630 0%, #1e2029 62%, #2b221e 100%);
-    box-shadow: 0 4px 12px rgba(24, 25, 32, 0.1);
+    box-shadow: 0 2px 8px rgba(24, 25, 32, 0.08);
   }
   .akuru-draft-card-0,
   .akuru-draft-card-1,
@@ -701,9 +729,13 @@
   }
   .owl-chat-enter {
     animation: owlChatIn 0.18s ease-out;
+    will-change: transform, opacity;
   }
   .owl-msg-enter {
-    animation: none;
+    animation: tabFadeIn 0.14s ease-out;
+  }
+  .emoji-btn-fast {
+    contain: layout style paint;
   }
 }
 

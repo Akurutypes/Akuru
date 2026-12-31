@@ -127,6 +127,13 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
   const [recentEmojis, setRecentEmojis] = useState<string[]>(() => loadStoredRecentEmojis());
   const emojiScrollRef = useRef<HTMLDivElement | null>(null);
   const loadedOnceRef = useRef(false);
+  const [visitedTabs, setVisitedTabs] = useState<Partial<Record<TabName, boolean>>>(() => ({
+    [activeTab]: true,
+  }));
+
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
+  }, [activeTab]);
 
   const allEmojisFlat = useMemo(() => Object.values(emojiGroups).flat(), [emojiGroups]);
 
@@ -493,7 +500,8 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
             )}
           </div>
 
-          {/* Emoji Panel (stays mounted once loaded to preserve state & scroll) */}
+          {/* Emoji Panel (mounts on first visit, stays mounted to preserve state & scroll) */}
+          {(visitedTabs.emoji || activeTab === 'emoji') && (
           <div
             className={
               activeTab === 'emoji'
@@ -613,7 +621,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
                           aria-label={it.name || ch}
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => handleEmojiClick(ch)}
-                          className="h-[42px] sm:h-[46px] w-full rounded-[11px] border border-transparent bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer sm:transition-all sm:duration-150 hover:bg-[var(--chip-hover)] hover:border-[#4bc3e8] sm:hover:scale-110 sm:hover:z-10 active:scale-90"
+                          className="emoji-btn-fast h-[42px] sm:h-[46px] w-full rounded-[11px] border border-transparent bg-[var(--surface)] font-emoji text-[22px] sm:text-[24px] leading-none flex items-center justify-center cursor-pointer sm:transition-all sm:duration-150 hover:bg-[var(--chip-hover)] hover:border-[#4bc3e8] sm:hover:scale-110 sm:hover:z-10 active:scale-90"
                         >
                           {ch}
                         </button>
@@ -636,8 +644,10 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
               )}
             </div>
           </div>
+          )}
 
-          {/* Guide Panel */}
+          {/* Guide Panel (mounts on first visit) */}
+          {(visitedTabs.guide || activeTab === 'guide') && (
           <div
             className={
               activeTab === 'guide'
@@ -662,6 +672,7 @@ export const LibrarySection: React.FC<LibrarySectionProps> = React.memo(({
               </button>
             ))}
           </div>
+          )}
         </div>
       </div>
     </section>

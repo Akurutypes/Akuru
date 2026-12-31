@@ -576,7 +576,7 @@ export const OwlFeedbackBot: React.FC<OwlFeedbackBotProps> = React.memo(({ lifte
 
   return (
     <div
-      className={`fixed right-3 sm:right-5 z-55 flex flex-col items-end gap-3 transition-[bottom,opacity,transform] duration-200 will-change-[transform,opacity] ${positionClass} ${
+      className={`fixed right-3 sm:right-5 z-55 flex flex-col items-end gap-3 transition-[opacity,transform] duration-200 will-change-[transform,opacity] ${positionClass} ${
         hideForMobileTyping ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >

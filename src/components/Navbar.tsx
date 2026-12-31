@@ -39,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(({
 
   return (
     <header
-      className="pt-safe sticky top-0 z-30 border-b border-[var(--border)] md:backdrop-blur-xl transition-colors duration-250"
+      className="pt-safe sticky top-0 z-30 border-b border-[var(--border)] md:backdrop-blur-xl md:transition-colors md:duration-250"
       style={{ background: 'var(--nav-bg)' }}
     >
       <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 h-[64px] flex items-center justify-between gap-4 sm:gap-8">

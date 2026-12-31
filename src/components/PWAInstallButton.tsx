@@ -50,7 +50,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
             }}
             className="fixed inset-0 z-70 bg-[#0c0e14]/70 md:bg-[#0c0e14]/55 md:backdrop-blur-sm flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-sm rounded-[20px] bg-[var(--surface)] border border-[var(--border)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.35)] flex flex-col gap-3">
+            <div className="akuru-modal-enter w-full max-w-sm rounded-[20px] bg-[var(--surface)] border border-[var(--border)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.35)] flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-brand text-[17px] font-bold text-[var(--text)]">
                   Install Akuru
