@@ -38,7 +38,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: '5. Analytics & Optional Feedback Mailer',
-        body: 'Akuru loads Google Tag Manager (GTM-KCCVDCZ2) to manage site measurement and verify traffic; it does not receive the Sinhala text you type. When you voluntarily send a rating, idea, or feedback message through Akuru Tusker, it is delivered over HTTPS via Web3Forms (api.web3forms.com) solely to reach lonexzmadhuka@gmail.com.',
+        body: 'Akuru uses Google Analytics (G-JGB1QD7TVG) to understand basic site visits and traffic patterns; it does not receive the Sinhala text you type. When you voluntarily send a rating, idea, or feedback message through Akuru Tusker, it is delivered over HTTPS via Web3Forms (api.web3forms.com) solely to reach lonexzmadhuka@gmail.com.',
       },
       {
         heading: '6. Advertising & Google AdSense',
@@ -70,7 +70,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: '3. Advertising & Third-Party Cookies',
-        body: 'Akuru includes Google Tag Manager (GTM-KCCVDCZ2) and may display ads via Google AdSense. Third-party vendors, including Google, may use cookies or web beacons to serve ads based on prior visits to this site or other sites. You can opt out of personalized ads at adssettings.google.com or www.aboutads.info/choices/.',
+        body: 'Akuru includes Google Analytics (G-JGB1QD7TVG) and may display ads via Google AdSense. Third-party vendors, including Google, may use cookies or web beacons to serve ads based on prior visits to this site or other sites. You can opt out of personalized ads at adssettings.google.com or www.aboutads.info/choices/.',
       },
       {
         heading: '4. Managing Preferences',
