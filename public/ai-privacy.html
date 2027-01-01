@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <style>html,body{background:#131314;color:#e8eaed;color-scheme:dark;margin:0}html[data-theme="light"],html[data-theme="light"] body{background:#f8f9fa;color:#202124;color-scheme:light}</style>
+    <script>try{if(localStorage.getItem('akuru_theme_v2')==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}</script>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JGB1QD7TVG"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-JGB1QD7TVG');
+    </script>
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7579999892571614"
+      crossorigin="anonymous"
+    ></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#131314" id="metaThemeColor" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Akuru AI Privacy Policy &amp; Terms — Akuru</title>
+    <meta
+      name="description"
+      content="Dedicated Privacy Policy, Device Permissions, Image Generation Daily Limits, Google Drive Preference Storage, and Terms for Akuru AI."
+    />
+    <link rel="canonical" href="https://www.yachakaya.site/ai-privacy.html" />
+    <meta property="og:url" content="https://www.yachakaya.site/ai-privacy.html" />
+    <meta property="og:title" content="Akuru AI Privacy Policy & Terms — Akuru" />
+    <meta
+      property="og:description"
+      content="How Akuru AI handles chat messages, image generation quotas, microphone, optional location, and user-controlled Google Drive preferences."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --font-brand: 'Outfit', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+        --font-si: 'Noto Sans Sinhala', system-ui, sans-serif;
+      }
+
+      [data-theme='dark'] {
+        --bg: #131314;
+        --surface: #1e1f20;
+        --surface-soft: #282a2c;
+        --border: #3c4043;
+        --border-strong: #5f6368;
+        --text: #e8eaed;
+        --text-muted: #9aa0a6;
+        --accent: #8ab4f8;
+        --accent-hover: #aecbfa;
+        --accent-text: #131314;
+        --accent-soft: rgba(138, 180, 248, 0.15);
+        --btn-neutral: #282a2c;
+        --btn-neutral-hover: #35373b;
+      }
+
+      [data-theme='light'] {
+        --bg: #f8f9fa;
+        --surface: #ffffff;
+        --surface-soft: #f1f3f4;
+        --border: #dadce0;
+        --border-strong: #bdc1c6;
+        --text: #202124;
+        --text-muted: #5f6368;
+        --accent: #1a73e8;
+        --accent-hover: #1557b0;
+        --accent-text: #ffffff;
+        --accent-soft: #e8f0fe;
+        --btn-neutral: #f1f3f4;
+        --btn-neutral-hover: #e8eaed;
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+      body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      .topbar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--border); }
+      .topbar-inner { max-width: 960px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-family: var(--font-brand); font-weight: 700; letter-spacing: 0.08em; font-size: 16px; }
+      .brand:hover { text-decoration: none; }
+      .brand-logo { width: 28px; height: 28px; border-radius: 7px; display: block; flex-shrink: 0; }
+
+      .top-links { display: flex; align-items: center; gap: 16px; font-size: 13.5px; font-weight: 600; flex-wrap: wrap; }
+      .top-links a { color: var(--text-muted); }
+      .top-links a:hover, .top-links a.active { color: var(--accent); text-decoration: none; }
+      @media (max-width: 720px) {
+        .top-links { order: 3; width: 100%; justify-content: center; padding-top: 4px; }
+      }
+
+      .top-actions { display: flex; align-items: center; gap: 8px; }
+      .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--btn-neutral); color: var(--text); font-family: var(--font-sans); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+      .btn:hover { background: var(--btn-neutral-hover); text-decoration: none; }
+      .btn-primary { background: var(--accent); border-color: transparent; color: var(--accent-text); }
+      .btn-primary:hover { background: var(--accent-hover); }
+
+      .container { max-width: 960px; margin: 0 auto; padding: 36px 20px 64px; }
+      .hero { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 28px; margin-bottom: 24px; }
+      .eyebrow { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 12px; }
+      h1 { font-family: var(--font-brand); font-size: clamp(26px, 4vw, 36px); line-height: 1.18; margin: 0 0 10px; letter-spacing: -0.02em; }
+      .hero p { margin: 0; color: var(--text-muted); font-size: 15px; max-width: 70ch; }
+      .meta-row { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); }
+
+      .nav-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+      .nav-pills a { padding: 8px 15px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); font-size: 13px; font-weight: 600; }
+      .nav-pills a:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+
+      .doc-card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px 28px; margin-bottom: 20px; scroll-margin-top: 84px; }
+      .doc-card h2 { font-family: var(--font-brand); font-size: 21px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+      .doc-badge { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
+      .doc-badge.green { background: #4ce6a8; }
+      .doc-badge.cyan { background: #4bc3e8; }
+      .doc-badge.amber { background: #f5b942; }
+      .doc-subtitle { font-size: 12.5px; color: var(--text-muted); margin: 0 0 20px; }
+
+      .section { margin-bottom: 18px; }
+      .section:last-child { margin-bottom: 0; }
+      .section h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; color: var(--text); }
+      .section p, .section li { font-size: 14px; color: var(--text-muted); margin: 0; }
+      .section ul { margin: 6px 0 0; padding-left: 20px; }
+      .section li { margin-bottom: 6px; }
+
+      .note-box { margin-top: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface-soft); font-size: 13.5px; color: var(--text); }
+
+      .table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 14px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+      th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      tr:last-child td { border-bottom: none; }
+      th { background: var(--surface-soft); color: var(--text); font-weight: 600; white-space: nowrap; }
+      td { color: var(--text-muted); }
+      code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-soft); border: 1px solid var(--border); color: var(--text); padding: 2px 6px; border-radius: 6px; }
+
+      .footer { max-width: 960px; margin: 0 auto; padding: 24px 20px 44px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); }
+      .footer-links { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+      .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; padding: 10px 18px; border-radius: 999px; background: #191b22; color: #f4f5f7; border: 1px solid var(--accent); font-size: 13px; font-weight: 600; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 50; }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      @media (max-width: 640px) {
+        .hero, .doc-card { padding: 20px; border-radius: 18px; }
+        .container { padding: 22px 14px 48px; }
+      }
+      @media print {
+        .topbar, .nav-pills, .toast, .meta-actions { display: none !important; }
+        body, .hero, .doc-card { background: #ffffff; color: #111111; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/#chat" class="brand" aria-label="Back to Akuru AI">
+          <img src="/icon.svg" alt="" width="28" height="28" class="brand-logo" />
+          <span>Akuru AI</span>
+        </a>
+        <nav class="top-links" aria-label="Site pages">
+          <a href="/">Converter</a>
+          <a href="/#chat">Akuru AI</a>
+          <a href="/privacy.html">Converter Privacy</a>
+          <a href="/ai-privacy.html" class="active">AI Privacy</a>
+        </nav>
+        <div class="top-actions">
+          <button type="button" class="btn" id="themeBtn" aria-label="Toggle theme">Light / Dark</button>
+          <a href="/#chat" class="btn btn-primary">Open Akuru AI</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <span class="eyebrow">Akuru AI · Separate Policy</span>
+        <h1>Akuru AI Privacy Policy &amp; Terms</h1>
+        <p>
+          This policy applies specifically to <strong>Akuru AI</strong> (the chat and image
+          generation assistant at <a href="/#chat">www.yachakaya.site/#chat</a>). It is separate
+          from the offline Sinhala Converter policy at
+          <a href="/privacy.html">www.yachakaya.site/privacy.html</a>.
+        </p>
+        <div class="note-box">
+          Looking for privacy details about the Singlish/English to Sinhala Converter, Guide, About,
+          or FAQ pages? Visit the <a href="/privacy.html">main Akuru Converter Privacy Policy</a>.
+        </div>
+        <div class="meta-row">
+          <span>Effective / Last updated: <strong>January 2027</strong> · Artify Entertainment</span>
+          <div class="meta-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn" id="copyBtn">Copy all text</button>
+            <button type="button" class="btn" id="printBtn">Print / Save PDF</button>
+          </div>
+        </div>
+      </section>
+
+      <nav class="nav-pills" aria-label="Jump to section">
+        <a href="#ai-data">Chat &amp; AI Processing</a>
+        <a href="#images">Image Generation &amp; Limits</a>
+        <a href="#permissions">Permissions &amp; Google Drive</a>
+        <a href="#storage">Local Storage Keys</a>
+        <a href="#terms">AI Terms &amp; Safety</a>
+      </nav>
+
+      <!-- 1. Chat & AI Processing -->
+      <article class="doc-card" id="ai-data">
+        <h2><span class="doc-badge" aria-hidden="true"></span>1. Chat Messages, Attachments &amp; Web Lookup</h2>
+        <p class="doc-subtitle">How prompts and optional attachments are routed securely to produce replies.</p>
+
+        <div class="section">
+          <h3>How Your Prompts Are Processed</h3>
+          <p>
+            When you send a message in Akuru AI, your prompt (plus recent conversation context, any
+            file/image/audio you attach, and optional location context if enabled) is sent over
+            HTTPS to Akuru's proxy service on <strong>Cloudflare Workers</strong>. The proxy routes
+            requests to configured AI providers (such as Groq, NVIDIA, OpenRouter, Gemini, Mistral,
+            and Cloudflare Workers AI) and keeps all service credentials strictly server-side.
+          </p>
+          <p style="margin-top:8px;">
+            Please avoid sending sensitive personal secrets such as passwords, payment card details,
+            government ID numbers, or confidential medical/legal records.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Live Search &amp; Reference Sources</h3>
+          <p>
+            For questions about current events, weather, currencies, or facts, Akuru AI may query
+            live search and public information feeds (such as web search APIs, Open-Meteo, news RSS
+            feeds, ExchangeRate-API, CoinGecko, and Wikipedia). Short reference links are displayed
+            alongside replies.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Self-Learning Knowledge &amp; Ratings</h3>
+          <p>
+            Non-personal factual summaries from public web searches and optional thumbs-up /
+            thumbs-down ratings may be stored in Akuru AI's server database (Cloudflare D1) solely
+            to improve answer accuracy over time. Personal conversations and private uploaded files
+            are not published or shared with other users.
+          </p>
+        </div>
+      </article>
+
+      <!-- 2. Image Generation -->
+      <article class="doc-card" id="images">
+        <h2><span class="doc-badge amber" aria-hidden="true"></span>2. Image Generation &amp; Daily Limits</h2>
+        <p class="doc-subtitle">How Gemini image creation and fair per-user daily quotas work.</p>
+
+        <div class="section">
+          <h3>Image Generation Processing</h3>
+          <p>
+            When you switch Akuru AI to <strong>Image Mode</strong> and submit a description along
+            with your chosen size and quality settings, your prompt is sent through Akuru's
+            Cloudflare Worker proxy to the <strong>Google Gemini API</strong> to create the image.
+            Generated images are returned directly to your browser so you can view or download them.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Per-User Daily Limits</h3>
+          <ul>
+            <li>
+              Each user has a daily image generation allowance (default: <strong>5 images per day</strong>,
+              resetting daily at <strong>00:00 UTC</strong>).
+            </li>
+            <li>
+              To enforce fair daily limits without storing your raw IP address or email, Akuru AI
+              generates a one-way cryptographic hash (<code>SHA-256</code>) of your anonymous
+              browser client ID (or signed-in user ID when Google Sign-In is enabled) together with
+              the current UTC date.
+            </li>
+            <li>
+              When your daily allowance is reached, image generation pauses until the next UTC reset
+              and a clear daily limit message is shown.
+            </li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- 3. Permissions & Google Drive -->
+      <article class="doc-card" id="permissions">
+        <h2><span class="doc-badge green" aria-hidden="true"></span>3. Device Permissions &amp; Optional Google Drive Sync</h2>
+        <p class="doc-subtitle">Every permission is opt-in and can be turned off at any time.</p>
+
+        <div class="section">
+          <h3>Microphone (Voice Input)</h3>
+          <p>
+            If you tap the microphone icon or grant Microphone permission, your browser uses speech
+            recognition to convert spoken English or Sinhala into text inside the message box. Audio
+            is not recorded or stored by Akuru AI on our servers.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Location (Optional Weather, Time &amp; SOS)</h3>
+          <p>
+            When you choose <strong>Allow</strong> for Location, Akuru AI uses your browser's
+            approximate coordinates to give accurate local weather, severe weather alerts, local
+            time, and country-specific emergency numbers. Coordinates are stored locally for up to
+            30 minutes and can be cleared instantly inside the chat bar or Permissions panel. If you
+            do not share exact location, Akuru AI may use approximate city/country region info from
+            your network request purely to answer local questions.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Device Storage (Offline Chats &amp; Persistence)</h3>
+          <p>
+            Your Akuru AI chat history, image settings, and daily quota status are saved locally in
+            your browser. If you choose <strong>Protect</strong> in the Permissions panel, your
+            browser is asked to mark local storage as persistent so it is less likely to be cleared
+            automatically.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Optional Google Sign-In &amp; Google Drive Preferences</h3>
+          <p>
+            When Google Sign-In is enabled, users may optionally sign in with their own Google
+            account to save and sync personal Akuru AI preferences in their <strong>own Google Drive</strong>:
+          </p>
+          <ul>
+            <li>
+              <strong>Minimum access only:</strong> Akuru AI requests access strictly to the files
+              created by Akuru AI itself (<code>drive.file</code>) — it never reads, lists, or
+              modifies your other Drive files, photos, or documents.
+            </li>
+            <li>
+              <strong>Explicit consent:</strong> Access happens only with permission from the user,
+              and modifying or deleting saved Drive preference files requires clear confirmation.
+            </li>
+            <li>
+              <strong>Session safety:</strong> Sign-in access tokens are held only in active memory
+              and cleared immediately when you sign out. They are never stored in
+              <code>localStorage</code> or <code>sessionStorage</code>.
+            </li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- 4. Local Storage Table -->
+      <article class="doc-card" id="storage">
+        <h2><span class="doc-badge cyan" aria-hidden="true"></span>4. Browser Storage Keys (Akuru AI Only)</h2>
+        <p class="doc-subtitle">Exact keys stored on your device by Akuru AI.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>akuru_ai_chats_v1</code></td>
+                <td>Stores your Akuru AI chat threads locally on your device.</td>
+              </tr>
+              <tr>
+                <td><code>akuru_ai_memory_v1</code></td>
+                <td>Remembers preferences you explicitly share inside chat.</td>
+              </tr>
+              <tr>
+                <td><code>akuru_ai_location_v1</code></td>
+                <td>Optional approximate coordinates cached for up to 30 minutes.</td>
+              </tr>
+              <tr>
+                <td><code>akuru_ai_image_prefs_v1</code></td>
+                <td>Remembers your image size, quality, and minimized bar preference.</td>
+              </tr>
+              <tr>
+                <td><code>akuru_ai_image_quota_v1</code></td>
+                <td>Tracks your local display of daily generated images and reset time.</td>
+              </tr>
+              <tr>
+                <td><code>akuru_ai_client_id_v1</code></td>
+                <td>Random anonymous ID used to help enforce fair daily image limits.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- 5. Terms & Safety -->
+      <article class="doc-card" id="terms">
+        <h2><span class="doc-badge" aria-hidden="true"></span>5. Akuru AI Terms, Safety &amp; Contact</h2>
+        <p class="doc-subtitle">Important notices for using AI-generated text and images.</p>
+
+        <div class="section">
+          <h3>Accuracy &amp; Emergency Disclaimer</h3>
+          <p>
+            AI responses and generated images may occasionally contain mistakes or outdated details.
+            Always double-check critical medical, legal, financial, or safety instructions with
+            official local authorities. In an active emergency, call your local emergency number
+            directly (e.g., 119 / 1990 / 112 / 911 / 999).
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Responsible Image Generation</h3>
+          <p>
+            You agree not to generate illegal, harmful, abusive, deceptive, or infringing content,
+            and not to bypass or abuse daily generation limits.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Analytics, Ads &amp; Children's Privacy</h3>
+          <p>
+            Akuru AI runs on <code>www.yachakaya.site</code>, which uses Google Analytics
+            (<code>G-JGB1QD7TVG</code>) and may display Google AdSense ads. Chat contents and
+            generated images are never sent to Google Analytics or ad networks. Akuru AI is not
+            directed at children under 13.
+          </p>
+        </div>
+
+        <div class="section">
+          <h3>Contact &amp; Policy Updates</h3>
+          <p>
+            We may update this policy as Akuru AI evolves. Questions or privacy requests can be sent
+            to <strong>Madhuka Premathilaka</strong> (Artify Entertainment) at
+            <a href="mailto:lonexzmadhuka@gmail.com">lonexzmadhuka@gmail.com</a>.
+          </p>
+        </div>
+      </article>
+    </main>
+
+    <footer class="footer">
+      <span>
+        &copy; 2027 Akuru AI by Madhuka Premathilaka · Sri Lanka · Artify Entertainment ·
+        <a href="mailto:lonexzmadhuka@gmail.com">lonexzmadhuka@gmail.com</a>
+      </span>
+      <div class="footer-links">
+        <a href="/">Converter</a>
+        <a href="/#chat">Akuru AI</a>
+        <a href="/privacy.html">Converter Privacy</a>
+        <a href="/ai-privacy.html">AI Privacy</a>
+      </div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var metaTheme = document.getElementById('metaThemeColor');
+        var toast = document.getElementById('toast');
+        var toastTimer = null;
+
+        function applyTheme(t) {
+          var next = t === 'light' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          if (metaTheme) metaTheme.setAttribute('content', next === 'dark' ? '#131314' : '#f8f9fa');
+        }
+        try { applyTheme(localStorage.getItem('akuru_theme_v2') || 'dark'); } catch (e) { applyTheme('dark'); }
+
+        function showToast(msg) {
+          if (!toast) return;
+          toast.textContent = msg;
+          toast.classList.add('show');
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+        }
+
+        var themeBtn = document.getElementById('themeBtn');
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            applyTheme(next);
+            try { localStorage.setItem('akuru_theme_v2', next); } catch (e) {}
+          });
+        }
+        var printBtn = document.getElementById('printBtn');
+        if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+        var copyBtn = document.getElementById('copyBtn');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', function () {
+            var parts = ['Akuru AI — Privacy Policy & Terms', 'Last updated: January 2027', ''];
+            document.querySelectorAll('.doc-card').forEach(function (card) {
+              parts.push(card.innerText.trim());
+              parts.push('');
+            });
+            var text = parts.join('\n').trim();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(
+                function () { showToast('Copied Akuru AI privacy policy'); },
+                function () { showToast('Select text manually to copy'); }
+              );
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 {
   "name": "Akuru",
   "description": "English & Singlish to Sinhala Unicode converter with saved conversations, hard Sinhala words, Hal & Kombu charts, and full emoji keyboard.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

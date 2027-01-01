@@ -292,6 +292,52 @@
 .akuru-dots i:nth-child(2) { animation-delay: 0.15s; }
 .akuru-dots i:nth-child(3) { animation-delay: 0.3s; }
 
+/* Unique Akuru AI thinking indicator (compositor-only) */
+@keyframes akuruOrbitSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes akuruOrbitCounter {
+  to { transform: rotate(-360deg); }
+}
+@keyframes akuruCoreBreath {
+  0%, 100% { transform: scale(0.76); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes akuruTextShimmer {
+  0% { background-position: 180% center; }
+  100% { background-position: -80% center; }
+}
+.akuru-think-ring-outer {
+  transform-origin: center;
+  animation: akuruOrbitSpin 1.9s linear infinite;
+}
+.akuru-think-ring-inner {
+  transform-origin: center;
+  animation: akuruOrbitCounter 2.8s linear infinite;
+}
+.akuru-think-core {
+  transform-origin: center;
+  animation: akuruCoreBreath 1.45s ease-in-out infinite;
+}
+.akuru-think-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--text-muted) 0%,
+    var(--text-muted) 34%,
+    var(--text) 50%,
+    var(--text-muted) 66%,
+    var(--text-muted) 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: akuruTextShimmer 2.1s linear infinite;
+}
+.akuru-msg-contain {
+  contain: layout style;
+}
+
 /* Unified Google-style slide-out drawer (100% GPU transform, zero reflow) */
 .akuru-sidebar-wrap {
   position: fixed;

@@ -4,7 +4,7 @@ import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
 import type { TabName, Theme } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export type NavSection = 'converter' | 'words' | 'emoji' | 'guide';
+export type NavSection = 'converter' | 'words' | 'emoji' | 'guide' | 'chat';
 
 interface NavbarProps {
   theme: Theme;
@@ -20,6 +20,7 @@ const NAV_ITEMS: { id: NavSection; label: string; tab?: TabName }[] = [
   { id: 'words', label: 'Hard Words', tab: 'words' },
   { id: 'emoji', label: 'Emojis', tab: 'emoji' },
   { id: 'guide', label: 'Key Guide', tab: 'guide' },
+  { id: 'chat', label: 'AI Chat' },
 ];
 
 export const Navbar: React.FC<NavbarProps> = React.memo(({

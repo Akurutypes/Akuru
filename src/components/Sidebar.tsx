@@ -33,6 +33,7 @@ interface SidebarProps {
   onOpenExport: (tab: 'txt' | 'backup') => void;
   onClearAll: () => void;
   onQuickJumpLibrary: (tab: TabName, wordCat?: WordCategory) => void;
+  onOpenAiChat?: () => void;
 }
 
 function formatShortTime(ts: number): string {
@@ -164,6 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   onOpenExport,
   onClearAll,
   onQuickJumpLibrary,
+  onOpenAiChat,
 }) => {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -434,6 +436,16 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   </button>
                 );
               })}
+              {onOpenAiChat && (
+                <button
+                  type="button"
+                  onClick={onOpenAiChat}
+                  className="w-full h-10 px-3 rounded-full text-[13.5px] font-medium text-[var(--accent)] flex items-center gap-3 cursor-pointer hover:bg-[var(--sidebar-hover)] active:bg-[var(--sidebar-hover)] transition-colors duration-100 text-left"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span className="truncate">AI Chat</span>
+                </button>
+              )}
             </div>
           </div>
 

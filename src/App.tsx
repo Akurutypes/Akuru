@@ -17,6 +17,9 @@ const LegalModal = lazy(() =>
 const OwlFeedbackBot = lazy(() =>
   import('./components/OwlFeedbackBot').then((m) => ({ default: m.OwlFeedbackBot }))
 );
+const AiChatPage = lazy(() =>
+  import('./components/AiChatPage').then((m) => ({ default: m.AiChatPage }))
+);
 import type { LegalTab } from './data/legalContent';
 import type {
   Conversation,
@@ -68,6 +71,9 @@ export default function App() {
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
   const [pulseSeq, setPulseSeq] = useState<number>(0);
 
+  const [activePage, setActivePage] = useState<'converter' | 'chat'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#chat' ? 'chat' : 'converter'
+  );
   const [activeNav, setActiveNav] = useState<NavSection>('converter');
   const [activeTab, setActiveTab] = useState<TabName>('words');
   const [wordCat, setWordCat] = useState<WordCategory>('letters');
@@ -158,6 +164,31 @@ export default function App() {
       // Ignore storage error
     }
   }, [theme]);
+
+  // Sync Converter <-> AI Chat page with browser Back/Forward (#chat)
+  useEffect(() => {
+    const onHashChange = () => {
+      setActivePage(window.location.hash === '#chat' ? 'chat' : 'converter');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const openAiChatPage = useCallback(() => {
+    setSidebarOpen(false);
+    setActivePage('chat');
+    if (window.location.hash !== '#chat') {
+      window.location.hash = 'chat';
+    }
+  }, []);
+
+  const backToConverterPage = useCallback(() => {
+    setActivePage('converter');
+    setActiveNav('converter');
+    if (window.location.hash === '#chat') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
 
   useEffect(() => {
     persistFontSize(fontSize);
@@ -663,6 +694,10 @@ export default function App() {
 
   const handleNavigate = useCallback(
     (target: NavSection) => {
+      if (target === 'chat') {
+        openAiChatPage();
+        return;
+      }
       setActiveNav(target);
       if (target === 'converter') {
         scrollToElementIfNeeded('converter');
@@ -673,7 +708,7 @@ export default function App() {
         scrollToElementIfNeeded('library');
       }
     },
-    [scrollToElementIfNeeded]
+    [openAiChatPage, scrollToElementIfNeeded]
   );
 
   const handleQuickJumpLibrary = useCallback(
@@ -922,6 +957,39 @@ export default function App() {
 
   const exportText = exportOpen ? buildExportText(conversations) : '';
 
+  if (activePage === 'chat') {
+    return (
+      <>
+        <Suspense
+          fallback={
+            <div className="min-h-dvh flex items-center justify-center bg-[var(--bg)] text-[var(--text-muted)] text-[14px]">
+              Loading Akuru AI…
+            </div>
+          }
+        >
+          <AiChatPage
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToConverter={backToConverterPage}
+            onNotify={showToast}
+          />
+        </Suspense>
+
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-1/2 bottom-6 z-75 px-4 py-2.5 rounded-lg bg-[#303134] text-[#e8eaed] font-si text-[13px] font-medium pointer-events-none whitespace-nowrap transition-[opacity,transform] duration-150 ${
+            toastVisible
+              ? 'opacity-100 -translate-x-1/2 translate-y-0'
+              : 'opacity-0 -translate-x-1/2 translate-y-3'
+          }`}
+        >
+          {toastMsg}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex w-full bg-[var(--bg)] text-[var(--text)]">
       {/* Top Progress Bar */}
@@ -951,6 +1019,7 @@ export default function App() {
         onOpenExport={handleOpenExport}
         onClearAll={handleClearAllConversations}
         onQuickJumpLibrary={handleQuickJumpLibrary}
+        onOpenAiChat={openAiChatPage}
       />
 
       {/* Right Main Workspace */}
