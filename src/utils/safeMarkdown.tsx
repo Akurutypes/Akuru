@@ -1,32 +1,268 @@
-import React, { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  FileCode2,
+  FileText,
+  Mail,
+  MessageSquare,
+  Sparkles,
+  Terminal,
+  WrapText,
+} from 'lucide-react';
 import { copyToClipboard } from './storage';
+import { highlightCodeLine, parseFenceMeta, type CopyBlockKind } from './codeHighlight';
 
-const CodeBlock: React.FC<{ lang: string; code: string }> = ({ lang, code }) => {
+const COLLAPSE_THRESHOLD = 28;
+const COLLAPSE_PREVIEW_LINES = 18;
+const FOOTER_COPY_THRESHOLD = 14;
+
+function sanitizeDownloadFilename(rawName: string | null, ext: string): string {
+  if (rawName) {
+    const clean = rawName
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/[^a-zA-Z0-9._-]/g, '')
+      .trim();
+    if (clean && clean.length >= 2) return clean;
+  }
+  return ext === 'Dockerfile' ? 'Dockerfile' : `akuru-snippet.${ext || 'txt'}`;
+}
+
+function renderBlockIcon(kind: CopyBlockKind): React.ReactNode {
+  const cls = 'w-3.5 h-3.5 shrink-0';
+  if (kind === 'terminal') return <Terminal className={`${cls} text-[var(--emerald)]`} />;
+  if (kind === 'email') return <Mail className={`${cls} text-[var(--accent)]`} />;
+  if (kind === 'message') return <MessageSquare className={`${cls} text-[var(--accent)]`} />;
+  if (kind === 'prompt') return <Sparkles className={`${cls} text-[var(--accent)]`} />;
+  if (kind === 'text') return <FileText className={`${cls} text-[var(--accent)]`} />;
+  return <FileCode2 className={`${cls} text-[var(--accent)]`} />;
+}
+
+const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean }> = ({
+  rawInfo,
+  code,
+  isStreaming = false,
+}) => {
   const [copied, setCopied] = useState(false);
+  const [wrapLines, setWrapLines] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  const meta = useMemo(() => parseFenceMeta(rawInfo, code), [rawInfo, code]);
+  const isCodeLike = meta.kind === 'code' || meta.kind === 'terminal';
+
+  const lines = useMemo(() => code.split('\n'), [code]);
+  const totalLines = lines.length;
+  const canCollapse = !isStreaming && totalLines > COLLAPSE_THRESHOLD;
+  const visibleLines = canCollapse && !expanded ? lines.slice(0, COLLAPSE_PREVIEW_LINES) : lines;
+  const showLineNumbers = isCodeLike && meta.kind !== 'terminal' && totalLines >= 2;
+  const showBottomCopy = !isStreaming && (!canCollapse || expanded) && totalLines > FOOTER_COPY_THRESHOLD;
 
   const handleCopy = async () => {
     await copyToClipboard(code);
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+    window.setTimeout(() => setCopied(false), 1600);
   };
 
-  return (
-    <div className="my-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] overflow-hidden">
-      <div className="flex items-center justify-between px-3.5 py-2 border-b border-[var(--border)] text-[11.5px] text-[var(--text-muted)]">
-        <span className="font-mono-tabular uppercase tracking-wide">{lang || 'code'}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text)] cursor-pointer transition-colors"
-        >
-          {copied ? <Check className="w-3 h-3 text-[var(--emerald)]" /> : <Copy className="w-3 h-3" />}
-          <span>{copied ? 'Copied' : 'Copy'}</span>
-        </button>
+  const handleDownload = () => {
+    const filename = sanitizeDownloadFilename(meta.filename, meta.ext);
+    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const copyButton = (compact = false) => (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      title={copied ? 'Copied to clipboard' : 'Copy'}
+      aria-label={copied ? 'Copied' : `Copy ${meta.label}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg font-medium cursor-pointer transition-all active:scale-[0.96] shrink-0 ${
+        compact ? 'px-2.5 py-1 text-[11.5px]' : 'px-2.5 py-1 text-[12px]'
+      } ${
+        copied
+          ? 'bg-[#188038]/12 dark:bg-[#81c995]/18 text-[#188038] dark:text-[#81c995] border border-[#188038]/30 dark:border-[#81c995]/35'
+          : isCodeLike
+            ? 'bg-white dark:bg-[#21262d] hover:bg-[#f3f4f6] dark:hover:bg-[#30363d] text-[#24292f] dark:text-[#e6edf3] border border-[#d0d7de] dark:border-[#363c44]'
+            : 'bg-[var(--surface)] hover:bg-[var(--accent-soft)] text-[var(--text)] border border-[var(--border)] hover:border-[var(--accent)]/40'
+      }`}
+    >
+      {copied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+      <span>{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
+
+  // Ready-to-copy draft card (emails, messages, captions, prompts, Sinhala/English text)
+  if (!isCodeLike) {
+    return (
+      <div className="my-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--border)] bg-[var(--surface-soft)]/80">
+          <div className="flex items-center gap-2 min-w-0">
+            {renderBlockIcon(meta.kind)}
+            <span className="text-[12px] font-semibold text-[var(--text)] truncate">
+              {meta.label}
+            </span>
+            {meta.filename && (
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--border)] font-mono-tabular text-[11px] text-[var(--text-muted)] truncate max-w-[180px]">
+                {meta.filename}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleDownload}
+              title="Download as file"
+              aria-label={`Download ${meta.label}`}
+              className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] cursor-pointer transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+            {copyButton()}
+          </div>
+        </div>
+
+        <div className="relative">
+          <div className="px-4 py-3.5 text-[14.5px] leading-[1.72] font-mixed text-[var(--text)] whitespace-pre-wrap break-words select-text">
+            {visibleLines.join('\n')}
+          </div>
+
+          {canCollapse && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="w-full flex items-center justify-center gap-1.5 py-2 border-t border-[var(--border)] bg-[var(--surface-soft)]/60 hover:bg-[var(--surface-soft)] text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer transition-colors"
+            >
+              {expanded ? (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  <span>Show less</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  <span>Show all {totalLines} lines</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
-      <pre className="thin-scroll overflow-x-auto p-3.5 m-0 text-[13px] leading-[1.6] font-mono-tabular text-[var(--text)]">
-        <code>{code}</code>
-      </pre>
+    );
+  }
+
+  // Polished IDE-style code & terminal tab
+  return (
+    <div className="my-3.5 rounded-2xl border border-[#d0d7de] dark:border-[#30363d] bg-[#f6f8fa] dark:bg-[#0d1117] overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[#d0d7de] dark:border-[#30363d] bg-[#eaeef2] dark:bg-[#161b22]">
+        <div className="flex items-center gap-2 min-w-0">
+          {renderBlockIcon(meta.kind)}
+          <span className="text-[12px] font-semibold text-[#24292f] dark:text-[#e6edf3] truncate">
+            {meta.label}
+          </span>
+          {meta.filename && (
+            <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-[#0d1117] border border-[#d0d7de] dark:border-[#30363d] font-mono-tabular text-[11px] text-[#57606a] dark:text-[#9aa0a6] truncate max-w-[180px]">
+              {meta.filename}
+            </span>
+          )}
+          {totalLines >= 5 && (
+            <span className="hidden md:inline text-[11px] font-mono-tabular text-[#6e7781] dark:text-[#7d8590] shrink-0">
+              {totalLines} lines
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setWrapLines((v) => !v)}
+            title={wrapLines ? 'Disable line wrap' : 'Wrap long lines'}
+            aria-label={wrapLines ? 'Disable line wrap' : 'Wrap long lines'}
+            aria-pressed={wrapLines}
+            className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+              wrapLines
+                ? 'bg-[#dbeafe] dark:bg-[#1f6feb]/25 text-[#0969da] dark:text-[#79c0ff]'
+                : 'text-[#57606a] dark:text-[#9aa0a6] hover:text-[#24292f] dark:hover:text-[#e6edf3] hover:bg-black/5 dark:hover:bg-white/10'
+            }`}
+          >
+            <WrapText className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            title={`Download ${sanitizeDownloadFilename(meta.filename, meta.ext)}`}
+            aria-label={`Download ${meta.label}`}
+            className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[#57606a] dark:text-[#9aa0a6] hover:text-[#24292f] dark:hover:text-[#e6edf3] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+          {copyButton()}
+        </div>
+      </div>
+
+      <div className="relative">
+        <pre
+          className={`thin-scroll m-0 px-3.5 py-3 text-[12.8px] sm:text-[13px] leading-[1.62] font-mono-tabular text-[#1f2328] dark:text-[#e6edf3] ${
+            wrapLines ? 'whitespace-pre-wrap break-words' : 'overflow-x-auto whitespace-pre'
+          }`}
+        >
+          <code className="block">
+            {visibleLines.map((line, idx) => (
+              <span
+                key={idx}
+                className={showLineNumbers ? 'flex items-start gap-3.5' : 'block'}
+              >
+                {showLineNumbers && (
+                  <span
+                    aria-hidden="true"
+                    className="select-none shrink-0 w-7 text-right text-[11.5px] leading-[1.78] text-[#8c959f] dark:text-[#484f58]"
+                  >
+                    {idx + 1}
+                  </span>
+                )}
+                <span className={showLineNumbers ? 'min-w-0 flex-1' : ''}>
+                  {line ? highlightCodeLine(line, meta.lang, idx) : ' '}
+                </span>
+              </span>
+            ))}
+          </code>
+        </pre>
+
+        {showBottomCopy && (
+          <div className="flex justify-end px-3 pb-2.5 pt-0.5">
+            {copyButton(true)}
+          </div>
+        )}
+
+        {canCollapse && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="w-full flex items-center justify-center gap-1.5 py-2 border-t border-[#d0d7de] dark:border-[#30363d] bg-[#eaeef2]/80 dark:bg-[#161b22]/90 hover:bg-[#eaeef2] dark:hover:bg-[#1c2128] text-[12px] font-medium text-[#57606a] dark:text-[#9aa0a6] hover:text-[#24292f] dark:hover:text-[#e6edf3] cursor-pointer transition-colors"
+          >
+            {expanded ? (
+              <>
+                <ChevronUp className="w-3.5 h-3.5" />
+                <span>Collapse code</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Show all {totalLines} lines</span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
     </div>
   );
 };
@@ -182,9 +418,6 @@ function isSpecialLineStart(rawLine: string): boolean {
 export const SafeMarkdown: React.FC<{ content: string; showFullUrls?: boolean }> = React.memo(
   ({ content, showFullUrls = false }) => {
     const parts: React.ReactNode[] = [];
-    const fenceRegex = /```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
     let blockKey = 0;
 
     const pushTextBlocks = (chunk: string) => {
@@ -407,19 +640,57 @@ export const SafeMarkdown: React.FC<{ content: string; showFullUrls?: boolean }>
       }
     };
 
-    while ((match = fenceRegex.exec(content)) !== null) {
-      if (match.index > lastIndex) {
-        pushTextBlocks(content.slice(lastIndex, match.index));
+    const normalized = content.replace(/\r\n/g, '\n');
+    const allLines = normalized.split('\n');
+    let textBuffer: string[] = [];
+    let li = 0;
+
+    const flushText = () => {
+      if (textBuffer.length > 0) {
+        pushTextBlocks(textBuffer.join('\n'));
+        textBuffer = [];
       }
-      const lang = match[1] || '';
-      const code = match[2].replace(/\n$/, '');
-      parts.push(<CodeBlock key={`cb-${blockKey++}`} lang={lang} code={code} />);
-      lastIndex = fenceRegex.lastIndex;
+    };
+
+    while (li < allLines.length) {
+      const openMatch = allLines[li].match(/^(\s*)(`{3,})\s*([^\n`]*)$/);
+      if (openMatch) {
+        flushText();
+        const leadIndent = openMatch[1];
+        const fenceChars = openMatch[2];
+        const rawInfo = openMatch[3].trim();
+        const codeLines: string[] = [];
+        let closed = false;
+        li++;
+        while (li < allLines.length) {
+          const closeMatch = allLines[li].match(/^\s*(`{3,})\s*$/);
+          if (closeMatch && closeMatch[1].length >= fenceChars.length) {
+            closed = true;
+            li++;
+            break;
+          }
+          const line =
+            leadIndent && allLines[li].startsWith(leadIndent)
+              ? allLines[li].slice(leadIndent.length)
+              : allLines[li];
+          codeLines.push(line);
+          li++;
+        }
+        parts.push(
+          <CodeBlock
+            key={`cb-${blockKey++}`}
+            rawInfo={rawInfo}
+            code={codeLines.join('\n').replace(/\n+$/, '')}
+            isStreaming={!closed}
+          />
+        );
+      } else {
+        textBuffer.push(allLines[li]);
+        li++;
+      }
     }
 
-    if (lastIndex < content.length) {
-      pushTextBlocks(content.slice(lastIndex));
-    }
+    flushText();
 
     return (
       <div className="font-mixed text-[14.5px] sm:text-[15px] text-[var(--text)] space-y-0.5">
