@@ -99,6 +99,9 @@ export function loadAiThreads(): AiChatThread[] {
   }
 }
 
+let transcribeEndpointMissing = false;
+let ttsEndpointMissing = false;
+
 export async function transcribeAudioClip(
   audioBase64: string,
   audioMimeType: string,
@@ -109,29 +112,33 @@ export async function transcribeAudioClip(
   const endpoint = `${baseUrl}/transcribe`;
 
   try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        audioBase64,
-        audioMimeType: cleanMime,
-        ...(language ? { language } : {}),
-      }),
-    });
+    if (!transcribeEndpointMissing) {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64,
+          audioMimeType: cleanMime,
+          ...(language ? { language } : {}),
+        }),
+      });
 
-    if (res.ok) {
-      const data = (await res.json()) as { text?: string };
-      const txt = typeof data?.text === 'string' ? data.text.trim() : '';
-      if (txt) return { text: txt };
-      return { text: '' };
-    }
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string };
+        const txt = typeof data?.text === 'string' ? data.text.trim() : '';
+        return { text: txt };
+      }
 
-    if (res.status === 413) {
-      return { text: '' };
+      if (res.status === 413) {
+        return { text: '' };
+      }
+
+      if (res.status === 404 || res.status === 405 || res.status === 400) {
+        transcribeEndpointMissing = true;
+      }
     }
 
     // Fallback for live Worker deployments where /transcribe isn't deployed yet
-    // (old worker returns 400 "Please send a non-empty user message" or 404/405).
     const fallbackRes = await fetch(baseUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -161,7 +168,6 @@ export async function transcribeAudioClip(
       return { text: '' };
     }
 
-    // Extract blockquote lines if worker returned "**Transcript:**\n> ..."
     const headerMatch = raw.match(/\*\*Transcript:\*\*\s*\n((?:\s*>[^\n]*\n?)+)/i);
     const extracted = headerMatch
       ? headerMatch[1]
@@ -174,6 +180,52 @@ export async function transcribeAudioClip(
     return { text: cleaned };
   } catch {
     return { text: '', unavailable: true };
+  }
+}
+
+export async function requestNeuralTts(opts: {
+  text: string;
+  lang: 'en-US' | 'si-LK';
+  voice: 'female' | 'male' | 'warm' | 'clear';
+  signal?: AbortSignal;
+}): Promise<{ buffer: ArrayBuffer; engine: string } | null> {
+  if (ttsEndpointMissing) return null;
+  const baseUrl = AI_WORKER_URL.replace(/\/+$/, '');
+  if (!baseUrl) return null;
+  const text = opts.text.trim().slice(0, 850);
+  if (!text) return null;
+
+  try {
+    const res = await fetch(`${baseUrl}/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        lang: opts.lang,
+        voice: opts.voice,
+      }),
+      signal: opts.signal,
+    });
+
+    if (!res.ok) {
+      if (res.status === 404 || res.status === 405 || res.status === 400 || res.status === 503) {
+        ttsEndpointMissing = true;
+      }
+      return null;
+    }
+
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('audio/') && !ct.includes('octet-stream')) {
+      ttsEndpointMissing = true;
+      return null;
+    }
+
+    const buffer = await res.arrayBuffer();
+    if (buffer.byteLength < 256) return null;
+    const engine = res.headers.get('X-Akuru-Tts') || 'hd';
+    return { buffer, engine };
+  } catch {
+    return null;
   }
 }
 

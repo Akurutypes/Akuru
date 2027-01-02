@@ -7,18 +7,24 @@
  *   -> Settings -> Variables and Secrets -> Add (Type: Secret)
  *
  * AI Provider Secrets (optional — whichever are set activate automatically):
- *   - GROQ_API_KEY        (fastest chat + coding + Whisper audio)
+ *   - GROQ_API_KEY        (fastest chat + coding + Whisper STT + Orpheus natural English TTS)
  *   - NVIDIA_API_KEY      (strong Sinhala & reasoning)
  *   - OPENROUTER_API_KEY  (free chat + vision for images)
- *   - GEMINI_API_KEY      (multimodal backup)
+ *   - GEMINI_API_KEY      (multimodal + Gemini 3.5 Transcribe + Gemini 3.8 natural EN/SI TTS)
  *   - MISTRAL_API_KEY     (optional backup)
+ *
+ * Dedicated Voice Secrets (optional — instant upgrade for human-like voice & sub-300ms STT):
+ *   - ELEVENLABS_API_KEY         (ultra-human expressive voice)
+ *   - ELEVENLABS_FEMALE_VOICE_ID (optional custom female voice ID; falls back to ELEVENLABS_VOICE_ID / Rachel)
+ *   - ELEVENLABS_MALE_VOICE_ID   (optional custom male voice ID; falls back to ELEVENLABS_VOICE_ID / Adam)
+ *   - DEEPGRAM_API_KEY           (fastest Nova-3 STT + natural Aura-2 English voice)
  *
  * Live Web Search Secrets (optional — auto-triggered on latest/factual questions):
  *   - TAVILY_API_KEY      (tavily.com — 1,000 free AI searches/month, no card)
  *   - SERPER_API_KEY      (serper.dev — 2,500 free Google searches, no card)
  *   (Built-in zero-key live feeds: Google News RSS, BBC RSS, Open-Meteo, ExchangeRate-API, CoinGecko, DDG, Wikipedia)
  *
- * Existing binding (kept as final fallback for text, vision & audio):
+ * Existing binding (kept as final fallback for text, vision, audio & neural English TTS):
  *   - Workers AI binding variable name: AI
  */
 
@@ -178,7 +184,7 @@ function corsHeaders(origin, extra = {}) {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Expose-Headers': 'X-Akuru-Model, X-Akuru-Debug',
+    'Access-Control-Expose-Headers': 'X-Akuru-Model, X-Akuru-Debug, X-Akuru-Tts, X-Akuru-Stt',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
     ...extra,
@@ -1529,6 +1535,7 @@ async function transcribeWithGroq(env, audioBase64, audioMimeType, language = ''
     const form = new FormData();
     form.append('file', new Blob([bytes], { type: mime }), `audio.${ext}`);
     form.append('model', 'whisper-large-v3-turbo');
+    form.append('temperature', '0');
     if (language) form.append('language', language);
 
     const res = await fetchWithTimeout(
@@ -1538,7 +1545,7 @@ async function transcribeWithGroq(env, audioBase64, audioMimeType, language = ''
         headers: { Authorization: `Bearer ${env.GROQ_API_KEY.trim()}` },
         body: form,
       },
-      10000
+      7500
     );
     if (!res.ok) return '';
     const data = await res.json();
@@ -1546,6 +1553,270 @@ async function transcribeWithGroq(env, audioBase64, audioMimeType, language = ''
   } catch {
     return '';
   }
+}
+
+async function transcribeWithDeepgram(env, audioBase64, audioMimeType, language = '') {
+  if (!isSecretSet(env.DEEPGRAM_API_KEY)) return '';
+  try {
+    const bytes = base64ToBytes(audioBase64);
+    const mime = (String(audioMimeType || 'audio/webm').split(';')[0] || 'audio/webm').trim();
+    const params = new URLSearchParams({
+      model: 'nova-3',
+      smart_format: 'true',
+      punctuate: 'true',
+    });
+    if (language) params.set('language', language);
+    else params.set('detect_language', 'true');
+
+    const res = await fetchWithTimeout(
+      `https://api.deepgram.com/v1/listen?${params.toString()}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Token ${env.DEEPGRAM_API_KEY.trim()}`,
+          'Content-Type': mime,
+        },
+        body: bytes,
+      },
+      6500
+    );
+    if (!res.ok) return '';
+    const data = await res.json();
+    const transcript =
+      data?.results?.channels?.[0]?.alternatives?.[0]?.transcript || '';
+    return typeof transcript === 'string' ? transcript.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function transcribeWithGemini(env, audioBase64, audioMimeType, language = '') {
+  const apiKey = env?.GEMINI_API_KEY?.trim();
+  if (!apiKey) return '';
+  const cleanB64 = stripDataUrlPrefix(audioBase64);
+  const mime = (String(audioMimeType || 'audio/webm').split(';')[0] || 'audio/webm').trim();
+  const prompt =
+    language === 'si'
+      ? 'Transcribe the exact spoken words verbatim in Sinhala Unicode (keep English words in English if spoken). Reply ONLY with the exact spoken words, nothing else.'
+      : 'Transcribe the exact spoken words in this audio verbatim. Reply ONLY with the exact spoken words, nothing else.';
+  try {
+    const res = await fetchWithTimeout(
+      'https://generativelanguage.googleapis.com/v1beta/interactions',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          model: 'gemini-3.5-transcribe',
+          input: [
+            { type: 'audio', data: cleanB64, mime_type: mime },
+            { type: 'text', text: prompt },
+          ],
+          store: false,
+        }),
+      },
+      8500
+    );
+    if (!res.ok) return '';
+    const data = await res.json();
+    const text = typeof data?.output_text === 'string' ? data.output_text.trim() : '';
+    return text.replace(/^["'`]+|["'`]+$/g, '').trim();
+  } catch {
+    return '';
+  }
+}
+
+async function synthesizeWithElevenLabs(env, text, voiceStyle = 'female') {
+  if (!isSecretSet(env.ELEVENLABS_API_KEY)) return null;
+  const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
+  const defaultVoice = isMale ? 'pNInz6obpgDQGcFmaJgB' : '21m00Tcm4TlvDq8ikWAM'; // Adam (male) / Rachel (female)
+  const scopedId = isMale
+    ? env?.ELEVENLABS_MALE_VOICE_ID?.trim()
+    : env?.ELEVENLABS_FEMALE_VOICE_ID?.trim();
+  const voiceId = scopedId || env?.ELEVENLABS_VOICE_ID?.trim() || defaultVoice;
+  try {
+    const res = await fetchWithTimeout(
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'xi-api-key': env.ELEVENLABS_API_KEY.trim(),
+          Accept: 'audio/mpeg',
+        },
+        body: JSON.stringify({
+          text,
+          model_id: 'eleven_flash_v2_5',
+          voice_settings: {
+            stability: 0.45,
+            similarity_boost: 0.78,
+            style: 0.25,
+            use_speaker_boost: true,
+          },
+        }),
+      },
+      9000
+    );
+    if (!res.ok || !res.body) return null;
+    return { body: res.body, contentType: 'audio/mpeg', engine: 'elevenlabs' };
+  } catch {
+    return null;
+  }
+}
+
+async function synthesizeWithDeepgram(env, text, voiceStyle = 'female') {
+  if (!isSecretSet(env.DEEPGRAM_API_KEY)) return null;
+  const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
+  const model = isMale ? 'aura-2-apollo-en' : 'aura-2-asteria-en';
+  try {
+    const res = await fetchWithTimeout(
+      `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&encoding=mp3`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Token ${env.DEEPGRAM_API_KEY.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text }),
+      },
+      7500
+    );
+    if (!res.ok || !res.body) return null;
+    return { body: res.body, contentType: 'audio/mpeg', engine: 'deepgram' };
+  } catch {
+    return null;
+  }
+}
+
+async function synthesizeWithGroqOrpheus(env, text, voiceStyle = 'female') {
+  if (!isSecretSet(env.GROQ_API_KEY)) return null;
+  const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
+  const voice = isMale ? 'troy' : 'hannah';
+  try {
+    const res = await fetchWithTimeout(
+      'https://api.groq.com/openai/v1/audio/speech',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GROQ_API_KEY.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'canopylabs/orpheus-v1-english',
+          voice,
+          input: text.slice(0, 600),
+          response_format: 'wav',
+        }),
+      },
+      7500
+    );
+    if (!res.ok || !res.body) return null;
+    return { body: res.body, contentType: 'audio/wav', engine: 'groq-orpheus' };
+  } catch {
+    return null;
+  }
+}
+
+async function synthesizeWithGeminiTts(env, text, lang = 'en-US', voiceStyle = 'female') {
+  const apiKey = env?.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
+  const voice = isMale ? 'Puck' : 'Kore';
+  try {
+    const res = await fetchWithTimeout(
+      'https://generativelanguage.googleapis.com/v1beta/interactions',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          model: 'gemini-3.8-flash-lite-tts',
+          input: [
+            {
+              type: 'text',
+              text: text.slice(0, 900),
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style: 'Warm, natural, friendly conversational tone',
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [
+              {
+                language: lang === 'si-LK' ? 'si-LK' : 'en-US',
+                voice,
+              },
+            ],
+          },
+          store: false,
+        }),
+      },
+      9500
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const audioData = data?.output_audio?.data;
+    const mimeType = data?.output_audio?.mime_type || 'audio/wav';
+    if (!audioData || typeof audioData !== 'string') return null;
+    const bytes = base64ToUint8Array(audioData);
+    return { body: bytes, contentType: mimeType, engine: 'gemini-tts' };
+  } catch {
+    return null;
+  }
+}
+
+async function synthesizeWithCloudflareTts(env, text, isEnglish = true, voiceStyle = 'female') {
+  if (!env?.AI || typeof env.AI.run !== 'function') return null;
+
+  if (isEnglish) {
+    try {
+      const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
+      const speaker = isMale ? 'orion' : 'asteria';
+      const auraRes = await env.AI.run('@cf/deepgram/aura-1', {
+        text: text.slice(0, 700),
+        speaker,
+      });
+      if (auraRes instanceof ReadableStream) {
+        return { body: auraRes, contentType: 'audio/mpeg', engine: 'cf-aura' };
+      }
+      if (auraRes instanceof Uint8Array || auraRes instanceof ArrayBuffer) {
+        return { body: auraRes, contentType: 'audio/mpeg', engine: 'cf-aura' };
+      }
+    } catch {
+      // Fall through to MeloTTS
+    }
+  }
+
+  try {
+    const meloRes = await env.AI.run('@cf/myshell-ai/melotts', {
+      prompt: text.slice(0, 700),
+      lang: 'en',
+    });
+    if (meloRes instanceof ReadableStream) {
+      return { body: meloRes, contentType: 'audio/mpeg', engine: 'cf-melo' };
+    }
+    if (typeof meloRes?.audio === 'string' && meloRes.audio.length > 100) {
+      return {
+        body: base64ToUint8Array(meloRes.audio),
+        contentType: 'audio/mpeg',
+        engine: 'cf-melo',
+      };
+    }
+    if (meloRes instanceof Uint8Array || meloRes instanceof ArrayBuffer) {
+      return { body: meloRes, contentType: 'audio/mpeg', engine: 'cf-melo' };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 async function callNvidia(env, opts) {
@@ -2396,6 +2667,21 @@ export default {
           gemini: Boolean(isSecretSet(env?.GEMINI_API_KEY)),
           cloudflareAi: Boolean(env?.AI),
         },
+        voiceEngines: {
+          stt: {
+            deepgram: Boolean(isSecretSet(env?.DEEPGRAM_API_KEY)),
+            groq: Boolean(isSecretSet(env?.GROQ_API_KEY)),
+            gemini: Boolean(isSecretSet(env?.GEMINI_API_KEY)),
+            cloudflareAi: Boolean(env?.AI),
+          },
+          tts: {
+            elevenlabs: Boolean(isSecretSet(env?.ELEVENLABS_API_KEY)),
+            deepgram: Boolean(isSecretSet(env?.DEEPGRAM_API_KEY)),
+            groqOrpheus: Boolean(isSecretSet(env?.GROQ_API_KEY)),
+            gemini: Boolean(isSecretSet(env?.GEMINI_API_KEY)),
+            cloudflareAi: Boolean(env?.AI),
+          },
+        },
         imageDailyLimit: getImageDailyLimit(env),
         message: 'Akuru AI Worker is live. Send chat messages via POST.',
       };
@@ -2543,12 +2829,51 @@ export default {
       }
     }
 
-    // Audio dictation transcription endpoint (POST /transcribe)
+    // Natural neural text-to-speech endpoint (POST /tts)
+    if (url.pathname === '/tts') {
+      const rawText = typeof body?.text === 'string' ? body.text.trim().slice(0, 900) : '';
+      if (!rawText) {
+        return jsonResponse({ error: 'Missing text to speak.' }, 400, origin);
+      }
+      const lang = typeof body?.lang === 'string' ? body.lang.trim() : 'en-US';
+      const rawVoice = String(body?.voice || '').trim().toLowerCase();
+      const voiceStyle = rawVoice === 'male' || rawVoice === 'clear' ? 'male' : 'female';
+      const isSinhala = lang.toLowerCase().startsWith('si') || /[\u0D80-\u0DFF]/.test(rawText);
+
+      let audioResult = null;
+      if (isSinhala) {
+        audioResult =
+          (await synthesizeWithGeminiTts(env, rawText, 'si-LK', voiceStyle)) ||
+          (await synthesizeWithElevenLabs(env, rawText, voiceStyle));
+      } else {
+        audioResult =
+          (await synthesizeWithElevenLabs(env, rawText, voiceStyle)) ||
+          (await synthesizeWithDeepgram(env, rawText, voiceStyle)) ||
+          (await synthesizeWithGroqOrpheus(env, rawText, voiceStyle)) ||
+          (await synthesizeWithCloudflareTts(env, rawText, true, voiceStyle)) ||
+          (await synthesizeWithGeminiTts(env, rawText, 'en-US', voiceStyle));
+      }
+
+      if (!audioResult) {
+        return jsonResponse({ error: 'No neural TTS voice available.' }, 503, origin);
+      }
+
+      return new Response(audioResult.body, {
+        status: 200,
+        headers: {
+          'Content-Type': audioResult.contentType,
+          'Cache-Control': 'no-store',
+          ...corsHeaders(origin, { 'X-Akuru-Tts': audioResult.engine }),
+        },
+      });
+    }
+
+    // Fast multi-provider speech-to-text endpoint (POST /transcribe)
     if (url.pathname === '/transcribe') {
       const rawAudio = typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
       const audioMimeType =
         typeof body?.audioMimeType === 'string' && body.audioMimeType.trim()
-          ? body.audioMimeType.trim()
+          ? (body.audioMimeType.split(';')[0] || 'audio/webm').trim()
           : 'audio/webm';
       const langHint =
         typeof body?.language === 'string' && body.language.trim()
@@ -2560,7 +2885,35 @@ export default {
       if (base64ToBytes(rawAudio).length > 4_500_000) {
         return jsonResponse({ error: 'Audio clip is too large (max ~4.5 MB).' }, 413, origin);
       }
-      let text = await transcribeWithGroq(env, rawAudio, audioMimeType, langHint);
+
+      let text = '';
+      let engine = '';
+
+      // 1) Deepgram Nova-3 (sub-300ms accuracy if configured)
+      if (!text && langHint !== 'si' && isSecretSet(env.DEEPGRAM_API_KEY)) {
+        text = await transcribeWithDeepgram(env, rawAudio, audioMimeType, langHint);
+        if (text) engine = 'deepgram-nova3';
+      }
+
+      // 2) For Sinhala, try Gemini 3.5 Transcribe first (far better accuracy than Whisper)
+      if (!text && langHint === 'si' && isSecretSet(env.GEMINI_API_KEY)) {
+        text = await transcribeWithGemini(env, rawAudio, audioMimeType, 'si');
+        if (text) engine = 'gemini-transcribe';
+      }
+
+      // 3) Groq Whisper Large v3 Turbo (ultra-fast LPU transcription)
+      if (!text && isSecretSet(env.GROQ_API_KEY)) {
+        text = await transcribeWithGroq(env, rawAudio, audioMimeType, langHint);
+        if (text) engine = 'groq-whisper';
+      }
+
+      // 4) Gemini 3.5 Transcribe backup for any language
+      if (!text && isSecretSet(env.GEMINI_API_KEY)) {
+        text = await transcribeWithGemini(env, rawAudio, audioMimeType, langHint);
+        if (text) engine = 'gemini-transcribe';
+      }
+
+      // 5) Cloudflare Workers AI Whisper fallback
       if (!text && env?.AI) {
         const cleanedB64 = stripDataUrlPrefix(rawAudio);
         const bytes = base64ToBytes(cleanedB64);
@@ -2571,22 +2924,25 @@ export default {
           });
           if (typeof cfRes?.text === 'string' && cfRes.text.trim()) {
             text = cfRes.text.trim();
+            engine = 'cf-whisper';
           }
         } catch {
           try {
             const fbRes = await env.AI.run(CF_AUDIO_FALLBACK, { audio: [...bytes] });
             if (typeof fbRes?.text === 'string' && fbRes.text.trim()) {
               text = fbRes.text.trim();
+              engine = 'cf-whisper';
             }
           } catch {
             // Fall through
           }
         }
       }
+
       if (!text) {
         return jsonResponse({ error: 'Could not transcribe audio clearly.' }, 502, origin);
       }
-      return jsonResponse({ text }, 200, origin);
+      return jsonResponse({ text, engine }, 200, origin, 'Akuru AI');
     }
 
     const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
@@ -2632,14 +2988,24 @@ export default {
     const cfLocation = extractCfLocation(request);
     const isSosQuery = SOS_HINT_RE.test(searchQuery);
 
-    // Run knowledge base lookup & automatic live internet search in parallel
+    const isVoiceMode = body?.voiceMode === true;
+    const isUrgentLiveFact =
+      WEATHER_HINT_RE.test(searchQuery) ||
+      NEWS_HINT_RE.test(searchQuery) ||
+      TIME_HINT_RE.test(searchQuery) ||
+      CURRENCY_HINT_RE.test(searchQuery) ||
+      CRYPTO_HINT_RE.test(searchQuery) ||
+      isSosQuery;
+
+    // Run knowledge base lookup & live internet search in parallel (keep voice calls ultra-fast)
     const shouldSearch =
       !imageBase64 &&
       (body?.webSearch === true ||
-        (body?.webSearch !== false && (intent.needsWeb || isSosQuery)));
+        (body?.webSearch !== false &&
+          (isVoiceMode ? isUrgentLiveFact : intent.needsWeb || isSosQuery)));
     const [knowledgeFacts, styleExamples, searchResults] = await Promise.all([
       lookupKnowledge(env, searchQuery),
-      lookupStyleExamples(env),
+      isVoiceMode ? Promise.resolve([]) : lookupStyleExamples(env),
       shouldSearch ? searchWeb(env, searchQuery, intent, userLocation, cfLocation) : Promise.resolve([]),
     ]);
     // Save fresh factual live lookups into D1 in the background (zero latency impact)
@@ -2742,13 +3108,14 @@ export default {
       return jsonResponse({ error: 'Could not transcribe that audio clip right now.' }, 502, origin);
     }
 
-    const isVoiceMode = body?.voiceMode === true;
     const wantStream = !isVoiceMode && body?.stream !== false && !imageBase64;
-    const maxTokens = isVoiceMode ? 320 : intent.isCode ? 2048 : 1280;
+    const maxTokens = isVoiceMode ? 220 : intent.isCode ? 2048 : 1280;
     const voiceSystemPrompt = isVoiceMode
-      ? `${systemPrompt}\n\nVOICE CALL MODE: You are speaking live out loud with the user. Reply naturally in 1 to 3 concise spoken sentences. Never output Markdown, headings, bullet lists, code blocks, links, or hidden <!--SUGGESTIONS:...--> tags.`
+      ? `${systemPrompt}\n\nVOICE CALL MODE: You are speaking live out loud with the user. Reply warmly and naturally like a real human friend in 1 to 2 short spoken sentences. Never output Markdown, headings, bullet lists, code blocks, links, emojis, or hidden <!--SUGGESTIONS:...--> tags.`
       : systemPrompt;
-    const chain = buildSmartChain({ requestedModel, hasImage: Boolean(imageBase64), intent });
+    const chain = isVoiceMode
+      ? ['groq', 'gemini', 'cf', 'nvidia', 'openrouter']
+      : buildSmartChain({ requestedModel, hasImage: Boolean(imageBase64), intent });
     const cfModel = pickCfModel(requestedModel, intent);
 
     const errors = [];

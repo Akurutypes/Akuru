@@ -1017,7 +1017,13 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       const preferredTypes = [
         'audio/webm;codecs=opus',
         'audio/webm',
@@ -1107,7 +1113,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
         reader.readAsDataURL(blob);
       };
 
-      recorder.start(250);
+      recorder.start(150);
     } catch (err) {
       stopMediaStream();
       const name =
@@ -1178,7 +1184,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
         preferMicRecorderRef.current = true;
         stopListening(false);
         void startMediaRecorderFallback();
-      }, 1400);
+      }, 900);
 
       rec.onaudiostart = () => {
         audioBound = true;
@@ -1244,7 +1250,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           appendDictatedText(interimRef.current.trim());
         }
         const quickSilentExit =
-          !speechGotTextRef.current && (!audioBound || Date.now() - speechStartAtRef.current < 2400);
+          !speechGotTextRef.current && (!audioBound || Date.now() - speechStartAtRef.current < 2000);
         interimRef.current = '';
         lastFinalSegmentRef.current = '';
         recognitionRef.current = null;
