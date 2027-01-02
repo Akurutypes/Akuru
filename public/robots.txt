@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.yachakaya.site/sitemap.xml
+Sitemap: https://yachakaya.site/sitemap.xml

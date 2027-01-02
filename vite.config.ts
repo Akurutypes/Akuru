@@ -128,6 +128,12 @@ export default defineConfig(() => {
     build: {
       target: 'es2020',
       cssMinify: true,
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          ai: path.resolve(__dirname, 'ai/index.html'),
+        },
+      },
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
