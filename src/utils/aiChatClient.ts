@@ -104,7 +104,8 @@ export async function transcribeAudioClip(
   audioMimeType: string,
   language?: string
 ): Promise<{ text: string; unavailable?: boolean }> {
-  const endpoint = `${AI_WORKER_URL.replace(/\/+$/, '')}/transcribe`;
+  const baseUrl = AI_WORKER_URL.replace(/\/+$/, '');
+  const endpoint = `${baseUrl}/transcribe`;
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -115,12 +116,45 @@ export async function transcribeAudioClip(
         ...(language ? { language } : {}),
       }),
     });
-    if (res.status === 404 || res.status === 405) {
-      return { text: '', unavailable: true };
+    if (res.ok) {
+      const data = (await res.json()) as { text?: string };
+      const txt = typeof data?.text === 'string' ? data.text.trim() : '';
+      if (txt) return { text: txt };
     }
-    if (!res.ok) return { text: '' };
-    const data = (await res.json()) as { text?: string };
-    return { text: typeof data?.text === 'string' ? data.text.trim() : '' };
+    if (res.status !== 404 && res.status !== 405 && res.ok) {
+      return { text: '' };
+    }
+    // Fallback for Worker deployments that haven't added /transcribe yet:
+    // POST / already supports audioBase64 via Whisper + Gemini multimodal.
+    if (res.status === 404 || res.status === 405) {
+      const fallbackRes = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'groq',
+          stream: false,
+          webSearch: false,
+          audioBase64,
+          audioMimeType,
+          messages: [
+            {
+              role: 'user',
+              content:
+                'Transcribe the exact spoken words in this audio clip verbatim. Reply ONLY with the exact spoken words, nothing else.',
+            },
+          ],
+        }),
+      });
+      if (!fallbackRes.ok) return { text: '', unavailable: true };
+      const data = (await fallbackRes.json()) as { response?: string };
+      const raw = typeof data?.response === 'string' ? data.response : '';
+      const transcriptMatch = raw.match(/\*\*Transcript:\*\*\s*\n>\s*([^\n]+)/i);
+      const cleaned = (transcriptMatch ? transcriptMatch[1] : raw)
+        .replace(/^["'`]+|["'`]+$/g, '')
+        .trim();
+      return { text: cleaned };
+    }
+    return { text: '' };
   } catch {
     return { text: '', unavailable: true };
   }
@@ -593,6 +627,59 @@ export async function streamAiReply({
   }
 
   throw new Error('Akuru AI is temporarily busy right now. Please try again in a moment.');
+}
+
+export async function requestVoiceChatReply(opts: {
+  messages: { role: 'user' | 'assistant'; content: string }[];
+  speechLang: 'en-US' | 'si-LK';
+  memory?: AiMemoryPayload;
+  location?: AiLocationPayload;
+  signal: AbortSignal;
+}): Promise<string> {
+  const endpoint = AI_WORKER_URL.trim();
+  if (!endpoint) {
+    throw new Error('AI_NOT_CONFIGURED');
+  }
+
+  const trimmedHistory = opts.messages.slice(-10).map((m, idx, arr) => {
+    if (idx === arr.length - 1 && m.role === 'user') {
+      const langNote =
+        opts.speechLang === 'si-LK'
+          ? 'Reply naturally in concise conversational Sinhala (or match the user’s language) in 1 to 3 short spoken sentences.'
+          : 'Reply naturally in 1 to 3 short conversational sentences.';
+      return {
+        role: 'user' as const,
+        content: `[Voice-to-voice live call — ${langNote} Do not use markdown, bullet lists, code blocks, or URLs.]\n${m.content}`,
+      };
+    }
+    return m;
+  });
+
+  const candidates = ['groq', 'nvidia', 'openrouter'];
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      return await fetchOneAttempt(
+        endpoint,
+        {
+          model: candidates[i],
+          messages: trimmedHistory,
+          stream: false,
+          voiceMode: true,
+          ...(opts.memory ? { memory: opts.memory } : {}),
+          ...(opts.location ? { location: opts.location } : {}),
+        },
+        opts.signal,
+        () => {},
+        undefined,
+        undefined,
+        9500
+      );
+    } catch (err) {
+      if (opts.signal.aborted) throw err;
+    }
+  }
+
+  throw new Error('Could not reach Akuru AI voice mode right now.');
 }
 
 export async function sendAiFeedback(topic: string, rating: 1 | -1): Promise<void> {

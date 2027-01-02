@@ -126,6 +126,7 @@ import {
   type StudioImagePayload,
   type StudioThumbnailItem,
 } from './ImageStudioModal';
+import { VoiceChatModal } from './VoiceChatModal';
 
 interface AiChatPageProps {
   theme: Theme;
@@ -338,6 +339,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
 
     const showThinking = isGenerating && isLast && !msg.content && !msg.generatedImage;
     const isImagePending = Boolean(isGenerating && isLast && !msg.generatedImage && msg.content === '__IMAGE_PENDING__');
+    const isMsgStreaming = Boolean(isGenerating && isLast);
     const showFullUrls = userAskedForFullLinks(prevUserPrompt);
 
     const handleDownloadGenerated = (e: React.MouseEvent) => {
@@ -469,10 +471,10 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
             </div>
           ) : msg.error ? (
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-[13.5px]">
-              <SafeMarkdown content={msg.content} showFullUrls={showFullUrls} />
+              <SafeMarkdown content={msg.content} showFullUrls={showFullUrls} isStreaming={isMsgStreaming} />
             </div>
           ) : (
-            <SafeMarkdown content={msg.content} showFullUrls={showFullUrls} />
+            <SafeMarkdown content={msg.content} showFullUrls={showFullUrls} isStreaming={isMsgStreaming} />
           )}
         </div>
 
@@ -664,6 +666,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const [speechLang, setSpeechLang] = useState<'en-US' | 'si-LK'>('en-US');
   const [interimSpeech, setInterimSpeech] = useState('');
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [voiceChatOpen, setVoiceChatOpen] = useState(false);
 
   // Image generation mode, minimizable controls, studio editor & per-user daily quota
   const [imageMode, setImageMode] = useState(false);
@@ -700,12 +703,16 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const abortRef = useRef<AbortController | null>(null);
   const clearTimerRef = useRef<number | null>(null);
   const saveTimerRef = useRef<number | null>(null);
-  const rafTokenRef = useRef<number | null>(null);
+  const tokenTimerRef = useRef<number | null>(null);
+  const lastTokenFlushRef = useRef<number>(0);
   const pendingTokenRef = useRef<{ threadId: string; assistantId: string; text: string } | null>(
     null
   );
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const interimRef = useRef('');
+  const speechStartAtRef = useRef<number>(0);
+  const speechGotTextRef = useRef<boolean>(false);
+  const lastFinalSegmentRef = useRef<string>('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recordChunksRef = useRef<Blob[]>([]);
@@ -816,7 +823,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
         window.speechSynthesis.cancel();
       }
       if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
-      if (rafTokenRef.current) window.cancelAnimationFrame(rafTokenRef.current);
+      if (tokenTimerRef.current !== null) window.clearTimeout(tokenTimerRef.current);
       if (saveTimerRef.current) {
         window.clearTimeout(saveTimerRef.current);
         saveAiThreads(threadsRef.current);
@@ -887,7 +894,11 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   ]);
 
   const flushPendingToken = useCallback(() => {
-    rafTokenRef.current = null;
+    if (tokenTimerRef.current !== null) {
+      window.clearTimeout(tokenTimerRef.current);
+      tokenTimerRef.current = null;
+    }
+    lastTokenFlushRef.current = performance.now();
     const pending = pendingTokenRef.current;
     if (!pending) return;
     pendingTokenRef.current = null;
@@ -908,9 +919,10 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const scheduleTokenUpdate = useCallback(
     (threadId: string, assistantId: string, text: string) => {
       pendingTokenRef.current = { threadId, assistantId, text };
-      if (rafTokenRef.current === null) {
-        rafTokenRef.current = window.requestAnimationFrame(flushPendingToken);
-      }
+      if (tokenTimerRef.current !== null) return;
+      const elapsed = performance.now() - lastTokenFlushRef.current;
+      const delay = elapsed >= 45 ? 0 : 45 - elapsed;
+      tokenTimerRef.current = window.setTimeout(flushPendingToken, delay);
     },
     [flushPendingToken]
   );
@@ -918,10 +930,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const stopGeneration = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
-    if (rafTokenRef.current !== null) {
-      window.cancelAnimationFrame(rafTokenRef.current);
-      flushPendingToken();
-    }
+    flushPendingToken();
     setIsGenerating(false);
   }, [flushPendingToken]);
 
@@ -937,26 +946,42 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     setIsRecordingFallback(false);
   }, []);
 
+  const appendDictatedText = useCallback((rawPiece: string) => {
+    const piece = rawPiece.trim();
+    if (!piece) return;
+    setInput((prev) => {
+      const base = prev.trimEnd();
+      if (!base) return piece.slice(0, AI_MAX_MESSAGE_CHARS);
+      if (base.toLowerCase().endsWith(piece.toLowerCase())) return prev;
+      const sep = prev.endsWith(' ') || prev.endsWith('\n') ? '' : ' ';
+      return `${prev}${sep}${piece}`.slice(0, AI_MAX_MESSAGE_CHARS);
+    });
+  }, []);
+
   const stopListening = useCallback(
     (commitInterim = true) => {
       if (commitInterim && interimRef.current.trim()) {
-        const leftover = interimRef.current.trim();
-        setInput((prev) => {
-          const sep = prev && !prev.endsWith(' ') ? ' ' : '';
-          return `${prev}${sep}${leftover}`.slice(0, AI_MAX_MESSAGE_CHARS);
-        });
+        appendDictatedText(interimRef.current.trim());
       }
       interimRef.current = '';
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
+      lastFinalSegmentRef.current = '';
+      const rec = recognitionRef.current;
       recognitionRef.current = null;
+      if (rec) {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        try {
+          if (commitInterim) rec.stop();
+          else rec.abort();
+        } catch {
+          // ignore
+        }
+      }
       setIsListening(false);
       setInterimSpeech('');
     },
-    []
+    [appendDictatedText]
   );
 
   const cancelVoiceRecording = useCallback(() => {
@@ -1042,10 +1067,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
             const langCode = speechLang === 'si-LK' ? 'si' : 'en';
             const res = await transcribeAudioClip(b64, actualMime, langCode);
             if (res.text) {
-              setInput((prev) => {
-                const sep = prev && !prev.endsWith(' ') ? ' ' : '';
-                return `${prev}${sep}${res.text}`.slice(0, AI_MAX_MESSAGE_CHARS);
-              });
+              appendDictatedText(res.text);
               textareaRef.current?.focus();
             } else if (res.unavailable) {
               const ext = actualMime.includes('mp4')
@@ -1088,7 +1110,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
         onNotify('Could not start microphone — check device permissions');
       }
     }
-  }, [onNotify, speechLang, stopMediaStream]);
+  }, [appendDictatedText, onNotify, speechLang, stopMediaStream]);
 
   const toggleVoiceInput = useCallback(() => {
     if (isTranscribing) return;
@@ -1126,31 +1148,41 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
       typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
     try {
+      stopMediaStream();
       const rec = new Ctor();
       rec.lang = speechLang;
       rec.continuous = !isMobileDevice;
       rec.interimResults = true;
       interimRef.current = '';
+      lastFinalSegmentRef.current = '';
+      speechStartAtRef.current = Date.now();
+      speechGotTextRef.current = false;
 
       rec.onresult = (event) => {
+        if (recognitionRef.current !== rec) return;
         let finalText = '';
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = event.results[i][0]?.transcript || '';
-          if (event.results[i].isFinal) finalText += piece;
+          if (event.results[i].isFinal) finalText += ` ${piece}`;
           else interim += piece;
         }
-        if (finalText.trim()) {
-          setInput((prev) => {
-            const sep = prev && !prev.endsWith(' ') ? ' ' : '';
-            return `${prev}${sep}${finalText.trim()}`.slice(0, AI_MAX_MESSAGE_CHARS);
-          });
+        const cleanFinal = finalText.trim();
+        if (cleanFinal) {
+          speechGotTextRef.current = true;
+          if (cleanFinal.toLowerCase() !== lastFinalSegmentRef.current.toLowerCase()) {
+            lastFinalSegmentRef.current = cleanFinal;
+            appendDictatedText(cleanFinal);
+          }
         }
-        interimRef.current = interim.trim();
-        setInterimSpeech(interim.trim());
+        const cleanInterim = interim.trim();
+        if (cleanInterim) speechGotTextRef.current = true;
+        interimRef.current = cleanInterim;
+        setInterimSpeech(cleanInterim);
       };
 
       rec.onerror = (e) => {
+        if (recognitionRef.current !== rec) return;
         const code = e.error || '';
         if (code === 'not-allowed') {
           stopListening(false);
@@ -1162,29 +1194,48 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           onNotify('No microphone found on this device');
           return;
         }
-        if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
+        if (
+          code === 'network' ||
+          code === 'service-not-allowed' ||
+          code === 'language-not-supported'
+        ) {
           stopListening(true);
           void startMediaRecorderFallback();
           return;
         }
+        if (code === 'no-speech') {
+          const quickFail = !speechGotTextRef.current && Date.now() - speechStartAtRef.current < 1600;
+          stopListening(true);
+          if (quickFail) {
+            void startMediaRecorderFallback();
+          } else if (!speechGotTextRef.current) {
+            onNotify('Didn’t hear anything — tap the mic and speak clearly');
+          }
+          return;
+        }
         stopListening(true);
-        if (code !== 'aborted' && code !== 'no-speech') {
+        if (code !== 'aborted') {
           onNotify('Voice input stopped — please try again');
         }
       };
 
       rec.onend = () => {
+        if (recognitionRef.current !== rec) return;
         if (interimRef.current.trim()) {
-          const leftover = interimRef.current.trim();
-          setInput((prev) => {
-            const sep = prev && !prev.endsWith(' ') ? ' ' : '';
-            return `${prev}${sep}${leftover}`.slice(0, AI_MAX_MESSAGE_CHARS);
-          });
+          appendDictatedText(interimRef.current.trim());
         }
+        const quickSilentExit =
+          !speechGotTextRef.current && Date.now() - speechStartAtRef.current < 1400;
         interimRef.current = '';
+        lastFinalSegmentRef.current = '';
         recognitionRef.current = null;
         setIsListening(false);
         setInterimSpeech('');
+        if (quickSilentExit) {
+          void startMediaRecorderFallback();
+        } else if (speechGotTextRef.current) {
+          textareaRef.current?.focus();
+        }
       };
 
       recognitionRef.current = rec;
@@ -1195,12 +1246,43 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
       void startMediaRecorderFallback();
     }
   }, [
+    appendDictatedText,
     isListening,
     isRecordingFallback,
     isTranscribing,
     onNotify,
     speechLang,
     startMediaRecorderFallback,
+    stopListening,
+    stopMediaStream,
+  ]);
+
+  const openSpeechMode = useCallback(() => {
+    if (isGenerating) stopGeneration();
+    if (isRecordingFallback) {
+      recordCancelRef.current = true;
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        } else {
+          stopMediaStream();
+        }
+      } catch {
+        stopMediaStream();
+      }
+    }
+    if (isListening) stopListening(false);
+    setAttachMenuOpen(false);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMsgId(null);
+    setVoiceChatOpen(true);
+  }, [
+    isGenerating,
+    isListening,
+    isRecordingFallback,
+    stopGeneration,
     stopListening,
     stopMediaStream,
   ]);
@@ -1728,10 +1810,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           },
         });
       } catch (err) {
-        if (rafTokenRef.current !== null) {
-          window.cancelAnimationFrame(rafTokenRef.current);
-          flushPendingToken();
-        }
+        flushPendingToken();
         if (controller.signal.aborted) {
           updateThreadMessages(threadId, (msgs) =>
             msgs.map((m) =>
@@ -1752,10 +1831,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           );
         }
       } finally {
-        if (rafTokenRef.current !== null) {
-          window.cancelAnimationFrame(rafTokenRef.current);
-          flushPendingToken();
-        }
+        flushPendingToken();
         if (abortRef.current === controller) abortRef.current = null;
         setIsGenerating(false);
       }
@@ -2683,10 +2759,10 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
                 isTranscribing
                   ? 'Transcribing…'
                   : isListening || isRecordingFallback
-                    ? 'Stop voice input'
-                    : 'Dictate (EN / Sinhala)'
+                    ? 'Stop dictation'
+                    : 'Voice to text (dictate)'
               }
-              aria-label={isListening || isRecordingFallback ? 'Stop voice input' : 'Start voice input'}
+              aria-label={isListening || isRecordingFallback ? 'Stop dictation' : 'Voice to text'}
               className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
                 isListening || isRecordingFallback
                   ? 'bg-[var(--coral)] text-[var(--coral-text)]'
@@ -2722,9 +2798,9 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={toggleVoiceInput}
-                aria-label="Start voice chat"
-                title="Speak to Akuru AI"
+                onClick={openSpeechMode}
+                aria-label="Open voice-to-voice speech mode"
+                title="Speech mode (voice-to-voice)"
                 className="w-9 h-9 rounded-full bg-[var(--accent)] text-[var(--orange-text)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:bg-[var(--orange-hover)] transition-colors"
               >
                 <AudioLines className="w-[18px] h-[18px]" />
@@ -3436,6 +3512,17 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           onClose={() => setStudioImage(null)}
         />
       )}
+
+      {/* Live Pure Voice-to-Voice Speech Mode */}
+      <VoiceChatModal
+        open={voiceChatOpen}
+        speechLang={speechLang}
+        onChangeSpeechLang={setSpeechLang}
+        memoryPayload={buildMemoryPayload(memory)}
+        locationPayload={buildLocationPayload(savedLocation)}
+        onClose={() => setVoiceChatOpen(false)}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

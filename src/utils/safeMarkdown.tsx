@@ -42,19 +42,22 @@ function renderBlockIcon(kind: CopyBlockKind): React.ReactNode {
   return <Code2 className={`${cls} text-[#57606a] dark:text-[#d0d7de]`} />;
 }
 
-const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean }> = ({
-  rawInfo,
-  code,
-  isStreaming = false,
-}) => {
-  const [copied, setCopied] = useState(false);
-  const [wrapLines, setWrapLines] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+const HighlightedCodeLine = React.memo<{ line: string; lang: string }>(({ line, lang }) => (
+  <span className="block">{line ? highlightCodeLine(line, lang) : ' '}</span>
+));
+HighlightedCodeLine.displayName = 'HighlightedCodeLine';
 
-  const meta = useMemo(() => parseFenceMeta(rawInfo, code), [rawInfo, code]);
-  const isCodeLike = meta.kind === 'code' || meta.kind === 'terminal';
+const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean }> = React.memo(
+  ({ rawInfo, code, isStreaming = false }) => {
+    const [copied, setCopied] = useState(false);
+    const [wrapLines, setWrapLines] = useState(false);
+    const [expanded, setExpanded] = useState(false);
 
-  const lines = useMemo(() => code.split('\n'), [code]);
+    const detectSample = rawInfo ? '' : code.slice(0, 1200);
+    const meta = useMemo(() => parseFenceMeta(rawInfo, detectSample), [rawInfo, detectSample]);
+    const isCodeLike = meta.kind === 'code' || meta.kind === 'terminal';
+
+    const lines = useMemo(() => code.split('\n'), [code]);
   const totalLines = lines.length;
   const canCollapse = !isStreaming && totalLines > COLLAPSE_THRESHOLD;
   const visibleLines = canCollapse && !expanded ? lines.slice(0, COLLAPSE_PREVIEW_LINES) : lines;
@@ -211,9 +214,7 @@ const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean
         >
           <code className="block">
             {visibleLines.map((line, idx) => (
-              <span key={idx} className="block">
-                {line ? highlightCodeLine(line, meta.lang, idx) : ' '}
-              </span>
+              <HighlightedCodeLine key={idx} line={line} lang={meta.lang} />
             ))}
           </code>
         </pre>
@@ -246,7 +247,8 @@ const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean
       </div>
     </div>
   );
-};
+});
+CodeBlock.displayName = 'CodeBlock';
 
 function sanitizeHref(raw: string): string | null {
   try {
@@ -396,8 +398,11 @@ function isSpecialLineStart(rawLine: string): boolean {
  * (never dangerouslySetInnerHTML). Supports headings, tables, nested lists,
  * blockquotes, fenced code blocks, and compact domain link display.
  */
-export const SafeMarkdown: React.FC<{ content: string; showFullUrls?: boolean }> = React.memo(
-  ({ content, showFullUrls = false }) => {
+export const SafeMarkdown: React.FC<{
+  content: string;
+  showFullUrls?: boolean;
+  isStreaming?: boolean;
+}> = React.memo(({ content, showFullUrls = false, isStreaming = false }) => {
     const parts: React.ReactNode[] = [];
     let blockKey = 0;
 
@@ -662,7 +667,7 @@ export const SafeMarkdown: React.FC<{ content: string; showFullUrls?: boolean }>
             key={`cb-${blockKey++}`}
             rawInfo={rawInfo}
             code={codeLines.join('\n').replace(/\n+$/, '')}
-            isStreaming={!closed}
+            isStreaming={!closed && isStreaming}
           />
         );
       } else {

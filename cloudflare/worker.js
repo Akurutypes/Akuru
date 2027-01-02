@@ -1424,6 +1424,7 @@ async function callOpenAiCompatible({
   stream,
   sources,
   timeoutMs = 6500,
+  maxTokens = 1280,
   extraHeaders = {},
 }) {
   if (!isSecretSet(apiKey)) return null;
@@ -1462,7 +1463,7 @@ async function callOpenAiCompatible({
             messages: formattedMessages,
             stream,
             temperature: 0.35,
-            max_tokens: 1280,
+            max_tokens: maxTokens,
           }),
         },
         timeoutMs
@@ -1500,13 +1501,13 @@ async function callOpenAiCompatible({
 async function callGroq(env, opts) {
   const models = env.GROQ_MODEL?.trim()
     ? [env.GROQ_MODEL.trim()]
-    : ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+    : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'];
   return callOpenAiCompatible({
     name: 'Groq',
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
     apiKey: env.GROQ_API_KEY,
     models,
-    timeoutMs: 5500,
+    timeoutMs: 6500,
     ...opts,
   });
 }
@@ -2739,7 +2740,12 @@ export default {
       return jsonResponse({ error: 'Could not transcribe that audio clip right now.' }, 502, origin);
     }
 
-    const wantStream = body?.stream !== false && !imageBase64;
+    const isVoiceMode = body?.voiceMode === true;
+    const wantStream = !isVoiceMode && body?.stream !== false && !imageBase64;
+    const maxTokens = isVoiceMode ? 320 : intent.isCode ? 2048 : 1280;
+    const voiceSystemPrompt = isVoiceMode
+      ? `${systemPrompt}\n\nVOICE CALL MODE: You are speaking live out loud with the user. Reply naturally in 1 to 3 concise spoken sentences. Never output Markdown, headings, bullet lists, code blocks, links, or hidden <!--SUGGESTIONS:...--> tags.`
+      : systemPrompt;
     const chain = buildSmartChain({ requestedModel, hasImage: Boolean(imageBase64), intent });
     const cfModel = pickCfModel(requestedModel, intent);
 
@@ -2748,31 +2754,50 @@ export default {
       try {
         let result = null;
         if (provider === 'groq') {
-          result = await callGroq(env, { systemPrompt, messages: cleaned, stream: wantStream, sources });
+          result = await callGroq(env, {
+            systemPrompt: voiceSystemPrompt,
+            messages: cleaned,
+            stream: wantStream,
+            sources,
+            maxTokens,
+          });
         } else if (provider === 'nvidia') {
-          result = await callNvidia(env, { systemPrompt, messages: cleaned, stream: wantStream, sources });
+          result = await callNvidia(env, {
+            systemPrompt: voiceSystemPrompt,
+            messages: cleaned,
+            stream: wantStream,
+            sources,
+            maxTokens,
+          });
         } else if (provider === 'openrouter') {
           result = await callOpenRouter(env, {
-            systemPrompt,
+            systemPrompt: voiceSystemPrompt,
             messages: cleaned,
             imageBase64,
             stream: wantStream,
             sources,
+            maxTokens,
           });
         } else if (provider === 'gemini') {
           result = await callGemini(env, {
-            systemPrompt,
+            systemPrompt: voiceSystemPrompt,
             messages: cleaned,
             imageBase64,
             stream: wantStream,
             sources,
           });
         } else if (provider === 'mistral') {
-          result = await callMistral(env, { systemPrompt, messages: cleaned, stream: wantStream, sources });
+          result = await callMistral(env, {
+            systemPrompt: voiceSystemPrompt,
+            messages: cleaned,
+            stream: wantStream,
+            sources,
+            maxTokens,
+          });
         } else if (provider === 'cf') {
           result = await callCloudflareAi(env, {
             cfModel,
-            systemPrompt,
+            systemPrompt: voiceSystemPrompt,
             messages: cleaned,
             imageBase64,
             stream: wantStream,

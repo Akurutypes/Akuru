@@ -118,26 +118,33 @@ const CODE_HINT_MAP = new Set([
   'lua', 'perl', 'diff', 'patch', 'dockerfile', 'docker', 'nginx', 'regex', 'csv',
 ]);
 
+const JSON_BRACE_RE = /^\s*[{[][\s\S]*"[^"]+"\s*:/;
+const HTML_DETECT_RE = /^<!doctype\s+html|^<html\b|^<div\b|^<section\b|^<svg\b/im;
+const SQL_DETECT_RE =
+  /^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|ALTER\s+TABLE)\b/im;
+const BASH_DETECT_RE =
+  /^(\$\s+|npm\s+|npx\s+|pnpm\s+|yarn\s+|pip\s+|git\s+|curl\s+|cd\s+|mkdir\s+|sudo\s+|wrangler\s+)/m;
+const PY_DETECT_RE =
+  /^(def\s+\w+\(|from\s+[\w.]+\s+import\s+|import\s+\w+\s*$|\s*print\()/m;
+const JS_DETECT_RE = /^(const|let|var|export|import|function|async\s+function|class)\s+/m;
+const CSS_DETECT_RE = /^[.#]?[a-zA-Z][\w-]*\s*\{[^}]*:[^}]+;/m;
+
 function detectLanguage(code: string): string {
-  const sample = code.trim();
+  const sample = code.slice(0, 1200).trim();
   if (!sample) return 'text';
-  if ((sample.startsWith('{') && sample.endsWith('}')) || (sample.startsWith('[') && sample.endsWith(']'))) {
-    if (/^\s*[\[{][\s\S]*"[^"]+"\s*:/.test(sample)) return 'json';
+  if (
+    ((sample.startsWith('{') && code.trimEnd().endsWith('}')) ||
+      (sample.startsWith('[') && code.trimEnd().endsWith(']'))) &&
+    JSON_BRACE_RE.test(sample)
+  ) {
+    return 'json';
   }
-  if (/^<!doctype\s+html|^<html\b|^<div\b|^<section\b|^<svg\b/im.test(sample)) return 'html';
-  if (/^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|ALTER\s+TABLE)\b/im.test(sample)) {
-    return 'sql';
-  }
-  if (/^(\$\s+|npm\s+|npx\s+|pnpm\s+|yarn\s+|pip\s+|git\s+|curl\s+|cd\s+|mkdir\s+|sudo\s+|wrangler\s+)/m.test(sample)) {
-    return 'bash';
-  }
-  if (/^(def\s+\w+\(|from\s+[\w.]+\s+import\s+|import\s+\w+\s*$|\s*print\()/m.test(sample)) {
-    return 'python';
-  }
-  if (/^(const|let|var|export|import|function|async\s+function|class)\s+/m.test(sample) || /=>\s*\{/.test(sample)) {
-    return 'javascript';
-  }
-  if (/^[.#]?[a-zA-Z][\w-]*\s*\{[^}]*:[^}]+;/m.test(sample)) return 'css';
+  if (HTML_DETECT_RE.test(sample)) return 'html';
+  if (SQL_DETECT_RE.test(sample)) return 'sql';
+  if (BASH_DETECT_RE.test(sample)) return 'bash';
+  if (PY_DETECT_RE.test(sample)) return 'python';
+  if (JS_DETECT_RE.test(sample) || sample.includes('=> {')) return 'javascript';
+  if (CSS_DETECT_RE.test(sample)) return 'css';
   return 'text';
 }
 
@@ -239,14 +246,30 @@ const CLASS_TYPE = 'text-[#953800] dark:text-[#f0c674]';
 const CLASS_VAR = 'text-[#953800] dark:text-[#f0c674]';
 const CLASS_CSS_PROP = 'text-[#0550ae] dark:text-[#6cb6ff]';
 
+// Pre-compiled global tokenizers (reset lastIndex = 0 before each line)
+const HTML_TOKEN_RE =
+  /(<!--[\s\S]*?-->|<\/?[a-zA-Z][\w:-]*|\/?>|\s+[a-zA-Z_:][\w:.-]*(?==)|\s*=\s*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*')/g;
+const JSON_TOKEN_RE =
+  /("(?:\\.|[^"])*"\s*:|"(?:\\.|[^"])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+const CSS_TOKEN_RE =
+  /(\/\*[\s\S]*?\*\/|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|#[0-9a-fA-F]{3,8}\b|--?[\w-]+(?=\s*:)|@[a-z-]+|-?\d+(?:\.\d+)?(?:px|rem|em|vh|vw|%|s|ms|deg)?\b)/g;
+const SQL_TOKEN_RE =
+  /(--.*$|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|`(?:\\.|[^`])*`|\$\{[^}]*\}|\$[a-zA-Z_][\w]*|\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_][\w]*\b(?=\s*\()|\b[a-zA-Z_][\w]*\b|--[a-zA-Z][\w-]*)/g;
+const HASH_CODE_TOKEN_RE =
+  /(#.*$|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|`(?:\\.|[^`])*`|\$\{[^}]*\}|\$[a-zA-Z_][\w]*|\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_][\w]*\b(?=\s*\()|\b[a-zA-Z_][\w]*\b|--[a-zA-Z][\w-]*)/g;
+const SLASH_CODE_TOKEN_RE =
+  /(\/\/.*$|\/\*[\s\S]*?\*\/|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|`(?:\\.|[^`])*`|\$\{[^}]*\}|\$[a-zA-Z_][\w]*|\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_][\w]*\b(?=\s*\()|\b[a-zA-Z_][\w]*\b|--[a-zA-Z][\w-]*)/g;
+
+const CAPITALIZED_TYPE_RE = /^[A-Z][a-zA-Z0-9]+$/;
+const FUNC_IDENT_START_RE = /^[a-zA-Z_]/;
+
 function highlightHtmlLine(line: string, keyPrefix: string): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
-  const regex =
-    /(<!--[\s\S]*?-->|<\/?[a-zA-Z][\w:-]*|\/?>|\s+[a-zA-Z_:][\w:.-]*(?==)|\s*=\s*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*')/g;
+  HTML_TOKEN_RE.lastIndex = 0;
   let last = 0;
   let m: RegExpExecArray | null;
   let idx = 0;
-  while ((m = regex.exec(line)) !== null) {
+  while ((m = HTML_TOKEN_RE.exec(line)) !== null) {
     if (m.index > last) tokens.push(line.slice(last, m.index));
     const t = m[0];
     const k = `${keyPrefix}-${idx++}`;
@@ -263,7 +286,7 @@ function highlightHtmlLine(line: string, keyPrefix: string): React.ReactNode[] {
     } else {
       tokens.push(<span key={k} className={CLASS_ATTR}>{t}</span>);
     }
-    last = regex.lastIndex;
+    last = HTML_TOKEN_RE.lastIndex;
   }
   if (last < line.length) tokens.push(line.slice(last));
   return tokens;
@@ -271,11 +294,11 @@ function highlightHtmlLine(line: string, keyPrefix: string): React.ReactNode[] {
 
 function highlightJsonLine(line: string, keyPrefix: string): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
-  const regex = /("(?:\\.|[^"])*"\s*:|"(?:\\.|[^"])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+  JSON_TOKEN_RE.lastIndex = 0;
   let last = 0;
   let m: RegExpExecArray | null;
   let idx = 0;
-  while ((m = regex.exec(line)) !== null) {
+  while ((m = JSON_TOKEN_RE.exec(line)) !== null) {
     if (m.index > last) tokens.push(line.slice(last, m.index));
     const t = m[0];
     const k = `${keyPrefix}-${idx++}`;
@@ -294,7 +317,7 @@ function highlightJsonLine(line: string, keyPrefix: string): React.ReactNode[] {
     } else {
       tokens.push(<span key={k} className={CLASS_NUMBER}>{t}</span>);
     }
-    last = regex.lastIndex;
+    last = JSON_TOKEN_RE.lastIndex;
   }
   if (last < line.length) tokens.push(line.slice(last));
   return tokens;
@@ -302,11 +325,11 @@ function highlightJsonLine(line: string, keyPrefix: string): React.ReactNode[] {
 
 function highlightCssLine(line: string, keyPrefix: string): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
-  const regex = /(\/\*[\s\S]*?\*\/|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|#[0-9a-fA-F]{3,8}\b|--?[\w-]+(?=\s*:)|@[a-z-]+|-?\d+(?:\.\d+)?(?:px|rem|em|vh|vw|%|s|ms|deg)?\b)/g;
+  CSS_TOKEN_RE.lastIndex = 0;
   let last = 0;
   let m: RegExpExecArray | null;
   let idx = 0;
-  while ((m = regex.exec(line)) !== null) {
+  while ((m = CSS_TOKEN_RE.exec(line)) !== null) {
     if (m.index > last) tokens.push(line.slice(last, m.index));
     const t = m[0];
     const k = `${keyPrefix}-${idx++}`;
@@ -318,12 +341,12 @@ function highlightCssLine(line: string, keyPrefix: string): React.ReactNode[] {
       tokens.push(<span key={k} className={CLASS_KEYWORD}>{t}</span>);
     } else if (t.startsWith('#')) {
       tokens.push(<span key={k} className={CLASS_NUMBER}>{t}</span>);
-    } else if (/^-?\d/.test(t)) {
+    } else if (t[0] === '-' || (t[0] >= '0' && t[0] <= '9')) {
       tokens.push(<span key={k} className={CLASS_NUMBER}>{t}</span>);
     } else {
       tokens.push(<span key={k} className={CLASS_CSS_PROP}>{t}</span>);
     }
-    last = regex.lastIndex;
+    last = CSS_TOKEN_RE.lastIndex;
   }
   if (last < line.length) tokens.push(line.slice(last));
   return tokens;
@@ -332,29 +355,31 @@ function highlightCssLine(line: string, keyPrefix: string): React.ReactNode[] {
 export function highlightCodeLine(
   line: string,
   lang: string,
-  lineIndex: number
+  lineIndex = 0
 ): React.ReactNode {
+  if (!line) return ' ';
+  if (line.length > 600) return line;
   const kp = `l${lineIndex}`;
 
   if (DIFF_LANGS.has(lang)) {
     if (line.startsWith('+') && !line.startsWith('+++')) {
       return (
         <span className="block -mx-3.5 px-3.5 bg-[#dafbe1]/60 dark:bg-[#2ea043]/20 text-[#116329] dark:text-[#7ee787]">
-          {line || ' '}
+          {line}
         </span>
       );
     }
     if (line.startsWith('-') && !line.startsWith('---')) {
       return (
         <span className="block -mx-3.5 px-3.5 bg-[#ffebe9]/70 dark:bg-[#f85149]/18 text-[#cf222e] dark:text-[#ffa198]">
-          {line || ' '}
+          {line}
         </span>
       );
     }
     if (line.startsWith('@@')) {
       return <span className={CLASS_FUNC}>{line}</span>;
     }
-    return line || ' ';
+    return line;
   }
 
   if (HTML_LANGS.has(lang)) return highlightHtmlLine(line, kp);
@@ -365,19 +390,10 @@ export function highlightCodeLine(
 
   const isHashComment = HASH_COMMENT_LANGS.has(lang);
   const isSql = SQL_LANGS.has(lang);
+  const regex = isSql ? SQL_TOKEN_RE : isHashComment ? HASH_CODE_TOKEN_RE : SLASH_CODE_TOKEN_RE;
+  regex.lastIndex = 0;
+
   const tokens: React.ReactNode[] = [];
-
-  const commentPart = isSql
-    ? '--.*$'
-    : isHashComment
-      ? '#.*$'
-      : '\\/\\/.*$|\\/\\*[\\s\\S]*?\\*\\/';
-
-  const regex = new RegExp(
-    `(${commentPart}|"(?:\\\\.|[^"])*"|'(?:\\\\.|[^'])*'|\`(?:\\\\.|[^\`])*\`|\\$\\{[^}]*\\}|\\$[a-zA-Z_][\\w]*|\\b0x[0-9a-fA-F]+\\b|\\b\\d+(?:\\.\\d+)?\\b|\\b[a-zA-Z_][\\w]*\\b(?=\\s*\\()|\\b[a-zA-Z_][\\w]*\\b|--[a-zA-Z][\\w-]*)`,
-    'g'
-  );
-
   let last = 0;
   let m: RegExpExecArray | null;
   let idx = 0;
@@ -398,7 +414,7 @@ export function highlightCodeLine(
       tokens.push(<span key={k} className={CLASS_VAR}>{t}</span>);
     } else if (t.startsWith('--') && !isSql) {
       tokens.push(<span key={k} className={CLASS_ATTR}>{t}</span>);
-    } else if (/^\d/.test(t)) {
+    } else if (t[0] >= '0' && t[0] <= '9') {
       tokens.push(<span key={k} className={CLASS_NUMBER}>{t}</span>);
     } else if (isSql && SQL_KEYWORDS.has(t.toUpperCase())) {
       tokens.push(<span key={k} className={CLASS_KEYWORD}>{t}</span>);
@@ -406,9 +422,12 @@ export function highlightCodeLine(
       tokens.push(<span key={k} className={CLASS_KEYWORD}>{t}</span>);
     } else if (LITERALS.has(t)) {
       tokens.push(<span key={k} className={CLASS_NUMBER}>{t}</span>);
-    } else if (line.slice(m.index + t.length).trimStart().startsWith('(') && /^[a-zA-Z_]/.test(t)) {
+    } else if (
+      line.slice(m.index + t.length).trimStart().startsWith('(') &&
+      FUNC_IDENT_START_RE.test(t)
+    ) {
       tokens.push(<span key={k} className={CLASS_FUNC}>{t}</span>);
-    } else if (/^[A-Z][a-zA-Z0-9]+$/.test(t) && !isSql) {
+    } else if (CAPITALIZED_TYPE_RE.test(t) && !isSql) {
       tokens.push(<span key={k} className={CLASS_TYPE}>{t}</span>);
     } else {
       tokens.push(t);
