@@ -184,7 +184,7 @@ function corsHeaders(origin, extra = {}) {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Expose-Headers': 'X-Akuru-Model, X-Akuru-Debug, X-Akuru-Tts, X-Akuru-Stt',
+    'Access-Control-Expose-Headers': 'X-Akuru-Model, X-Akuru-Debug, X-Akuru-Tts, X-Akuru-Tts-Debug, X-Akuru-Stt',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
     ...extra,
@@ -1628,42 +1628,53 @@ async function transcribeWithGemini(env, audioBase64, audioMimeType, language = 
   }
 }
 
-async function synthesizeWithElevenLabs(env, text, voiceStyle = 'female') {
+async function synthesizeWithElevenLabs(env, text, voiceStyle = 'female', diag = null) {
   if (!isSecretSet(env.ELEVENLABS_API_KEY)) return null;
   const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
-  const defaultVoice = isMale ? 'pNInz6obpgDQGcFmaJgB' : '21m00Tcm4TlvDq8ikWAM'; // Adam (male) / Rachel (female)
+  const defaultVoice = isMale ? 'JBFqnCBsd6RMkjVDRZzb' : 'EXAVITQu4vr4xnSDxMaL'; // George / Sarah (premade)
   const scopedId = isMale
     ? env?.ELEVENLABS_MALE_VOICE_ID?.trim()
     : env?.ELEVENLABS_FEMALE_VOICE_ID?.trim();
-  const voiceId = scopedId || env?.ELEVENLABS_VOICE_ID?.trim() || defaultVoice;
-  try {
-    const res = await fetchWithTimeout(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'xi-api-key': env.ELEVENLABS_API_KEY.trim(),
-          Accept: 'audio/mpeg',
-        },
-        body: JSON.stringify({
-          text,
-          model_id: 'eleven_flash_v2_5',
-          voice_settings: {
-            stability: 0.45,
-            similarity_boost: 0.78,
-            style: 0.25,
-            use_speaker_boost: true,
+  const primaryVoice = scopedId || env?.ELEVENLABS_VOICE_ID?.trim() || defaultVoice;
+  const candidates = primaryVoice === defaultVoice ? [defaultVoice] : [primaryVoice, defaultVoice];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const voiceId = candidates[i];
+    try {
+      const res = await fetchWithTimeout(
+        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'xi-api-key': env.ELEVENLABS_API_KEY.trim(),
+            Accept: 'audio/mpeg',
           },
-        }),
-      },
-      9000
-    );
-    if (!res.ok || !res.body) return null;
-    return { body: res.body, contentType: 'audio/mpeg', engine: 'elevenlabs' };
-  } catch {
-    return null;
+          body: JSON.stringify({
+            text,
+            model_id: 'eleven_flash_v2_5',
+            voice_settings: {
+              stability: 0.45,
+              similarity_boost: 0.78,
+            },
+          }),
+        },
+        6500
+      );
+      if (res.ok && res.body) {
+        return { body: res.body, contentType: 'audio/mpeg', engine: 'elevenlabs' };
+      }
+      if (diag) diag.push(`el:${res.status}`);
+      // Don't retry on invalid API key or quota exhaustion
+      if (res.status === 401 || res.status === 429) return null;
+      // Retry with premade voice only on 400/402/404 (e.g. free plan blocking library voice or retired ID)
+      if (res.status !== 400 && res.status !== 402 && res.status !== 404) return null;
+    } catch {
+      if (diag) diag.push('el:err');
+      return null;
+    }
   }
+  return null;
 }
 
 async function synthesizeWithDeepgram(env, text, voiceStyle = 'female') {
@@ -1719,7 +1730,7 @@ async function synthesizeWithGroqOrpheus(env, text, voiceStyle = 'female') {
   }
 }
 
-async function synthesizeWithGeminiTts(env, text, lang = 'en-US', voiceStyle = 'female') {
+async function synthesizeWithGeminiTts(env, text, lang = 'en-US', voiceStyle = 'female', diag = null) {
   const apiKey = env?.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
   const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
@@ -1761,14 +1772,24 @@ async function synthesizeWithGeminiTts(env, text, lang = 'en-US', voiceStyle = '
       },
       9500
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (diag) diag.push(`gem:${res.status}`);
+      return null;
+    }
     const data = await res.json();
-    const audioData = data?.output_audio?.data;
-    const mimeType = data?.output_audio?.mime_type || 'audio/wav';
-    if (!audioData || typeof audioData !== 'string') return null;
+    const audioObj =
+      data?.output_audio ||
+      (Array.isArray(data?.outputs) ? data.outputs.find((o) => o?.type === 'audio' && o?.data) : null);
+    const audioData = audioObj?.data;
+    const mimeType = audioObj?.mime_type || 'audio/wav';
+    if (!audioData || typeof audioData !== 'string') {
+      if (diag) diag.push('gem:empty');
+      return null;
+    }
     const bytes = base64ToUint8Array(audioData);
     return { body: bytes, contentType: mimeType, engine: 'gemini-tts' };
   } catch {
+    if (diag) diag.push('gem:err');
     return null;
   }
 }
@@ -2840,30 +2861,38 @@ export default {
       const voiceStyle = rawVoice === 'male' || rawVoice === 'clear' ? 'male' : 'female';
       const isSinhala = lang.toLowerCase().startsWith('si') || /[\u0D80-\u0DFF]/.test(rawText);
 
+      const diag = [];
       let audioResult = null;
       if (isSinhala) {
         audioResult =
-          (await synthesizeWithGeminiTts(env, rawText, 'si-LK', voiceStyle)) ||
-          (await synthesizeWithElevenLabs(env, rawText, voiceStyle));
+          (await synthesizeWithGeminiTts(env, rawText, 'si-LK', voiceStyle, diag)) ||
+          (await synthesizeWithElevenLabs(env, rawText, voiceStyle, diag));
       } else {
         audioResult =
-          (await synthesizeWithElevenLabs(env, rawText, voiceStyle)) ||
+          (await synthesizeWithElevenLabs(env, rawText, voiceStyle, diag)) ||
           (await synthesizeWithDeepgram(env, rawText, voiceStyle)) ||
           (await synthesizeWithGroqOrpheus(env, rawText, voiceStyle)) ||
           (await synthesizeWithCloudflareTts(env, rawText, true, voiceStyle)) ||
-          (await synthesizeWithGeminiTts(env, rawText, 'en-US', voiceStyle));
+          (await synthesizeWithGeminiTts(env, rawText, 'en-US', voiceStyle, diag));
       }
 
       if (!audioResult) {
-        return jsonResponse({ error: 'No neural TTS voice available.' }, 503, origin);
+        return jsonResponse(
+          { error: 'No neural TTS voice available.', diag: diag.join(',') || 'none' },
+          503,
+          origin
+        );
       }
+
+      const extraHeaders = { 'X-Akuru-Tts': audioResult.engine };
+      if (diag.length) extraHeaders['X-Akuru-Tts-Debug'] = diag.join(',');
 
       return new Response(audioResult.body, {
         status: 200,
         headers: {
           'Content-Type': audioResult.contentType,
           'Cache-Control': 'no-store',
-          ...corsHeaders(origin, { 'X-Akuru-Tts': audioResult.engine }),
+          ...corsHeaders(origin, extraHeaders),
         },
       });
     }

@@ -1181,10 +1181,9 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
       speechWatchdogRef.current = window.setTimeout(() => {
         speechWatchdogRef.current = null;
         if (recognitionRef.current !== rec || audioBound || speechGotTextRef.current) return;
-        preferMicRecorderRef.current = true;
         stopListening(false);
         void startMediaRecorderFallback();
-      }, 900);
+      }, 2400);
 
       rec.onaudiostart = () => {
         audioBound = true;
@@ -1235,7 +1234,9 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           onNotify('No microphone found on this device');
           return;
         }
-        preferMicRecorderRef.current = true;
+        if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
+          preferMicRecorderRef.current = true;
+        }
         stopListening(true);
         void startMediaRecorderFallback();
       };
@@ -1249,15 +1250,13 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
         if (interimRef.current.trim()) {
           appendDictatedText(interimRef.current.trim());
         }
-        const quickSilentExit =
-          !speechGotTextRef.current && (!audioBound || Date.now() - speechStartAtRef.current < 2000);
+        const quickSilentExit = !speechGotTextRef.current && !audioBound && Date.now() - speechStartAtRef.current < 1600;
         interimRef.current = '';
         lastFinalSegmentRef.current = '';
         recognitionRef.current = null;
         setIsListening(false);
         setInterimSpeech('');
         if (quickSilentExit) {
-          preferMicRecorderRef.current = true;
           void startMediaRecorderFallback();
         } else if (speechGotTextRef.current) {
           textareaRef.current?.focus();

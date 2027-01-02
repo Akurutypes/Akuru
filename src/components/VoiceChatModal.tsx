@@ -493,10 +493,11 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
   const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const botAnalyserRafRef = useRef<number | null>(null);
 
-  // MediaRecorder + Web Audio VAD refs
+  // MediaRecorder + Web Audio VAD refs (reuses sharedPlaybackCtx so VAD is never stuck suspended)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
+  const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const micAnalyserRef = useRef<AnalyserNode | null>(null);
   const rafLevelRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const cancelCaptureRef = useRef(false);
@@ -587,10 +588,21 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
 
-      if (audioCtxRef.current) {
-        const ctx = audioCtxRef.current;
-        audioCtxRef.current = null;
-        void ctx.close().catch(() => {});
+      if (micSourceRef.current) {
+        try {
+          micSourceRef.current.disconnect();
+        } catch {
+          // ignore
+        }
+        micSourceRef.current = null;
+      }
+      if (micAnalyserRef.current) {
+        try {
+          micAnalyserRef.current.disconnect();
+        } catch {
+          // ignore
+        }
+        micAnalyserRef.current = null;
       }
       setUsingRecorder(false);
     },
@@ -989,81 +1001,93 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
       mr.start(150);
 
-      // Fast, responsive adaptive Web Audio VAD + live wave level
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
+      // Fast, responsive adaptive Web Audio VAD reusing the unlocked shared AudioContext
+      const ctx = getOrCreatePlaybackCtx();
+      if (ctx) {
         try {
-          const ctx = new AudioCtx();
-          audioCtxRef.current = ctx;
           if (ctx.state === 'suspended') {
             await ctx.resume().catch(() => {});
           }
-          const src = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 512;
-          src.connect(analyser);
-          const data = new Uint8Array(analyser.fftSize);
+          if (ctx.state !== 'running') {
+            setStatusHint('Listening… tap wave when done speaking');
+          } else {
+            const src = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 512;
+            src.connect(analyser);
+            micSourceRef.current = src;
+            micAnalyserRef.current = analyser;
+            const data = new Uint8Array(analyser.fftSize);
 
-          let heardSpeech = false;
-          let lastSpeechAt = performance.now();
-          const startedAt = performance.now();
-          let floorSum = 0;
-          let floorCount = 0;
-          let noiseFloor = 0.006;
+            let heardSpeech = false;
+            let activeFrames = 0;
+            let lastSpeechAt = performance.now();
+            const startedAt = performance.now();
+            let noiseFloor = Infinity;
 
-          const tick = () => {
-            if (!activeRef.current || mediaRecorderRef.current !== mr) return;
-            analyser.getByteTimeDomainData(data);
-            let sum = 0;
-            for (let i = 0; i < data.length; i++) {
-              const v = (data[i] - 128) / 128;
-              sum += v * v;
-            }
-            const rms = Math.sqrt(sum / data.length);
-            micLevelRef.current = Math.min(1, rms * 10);
-
-            const now = performance.now();
-            if (now - startedAt < 160) {
-              floorSum += rms;
-              floorCount += 1;
-              noiseFloor = floorSum / floorCount;
-            }
-            const speechThreshold = Math.max(0.009, Math.min(0.028, noiseFloor * 1.7));
-
-            if (rms > speechThreshold) {
-              if (!heardSpeech) {
-                heardSpeech = true;
-                setStatusHint('Hearing you…');
+            const tick = () => {
+              if (!activeRef.current || mediaRecorderRef.current !== mr) return;
+              if (ctx.state !== 'running') {
+                setStatusHint('Listening… tap wave when done speaking');
+                return;
               }
-              lastSpeechAt = now;
-            } else if (heardSpeech && now - lastSpeechAt > 800) {
-              cancelCaptureRef.current = false;
-              try {
-                mr.stop();
-              } catch {
-                // ignore
+              analyser.getByteTimeDomainData(data);
+              let sum = 0;
+              for (let i = 0; i < data.length; i++) {
+                const v = (data[i] - 128) / 128;
+                sum += v * v;
               }
-              return;
-            } else if (!heardSpeech && now - startedAt > 12000) {
-              cancelCaptureRef.current = true;
-              try {
-                mr.stop();
-              } catch {
-                // ignore
+              const rms = Math.sqrt(sum / data.length);
+              micLevelRef.current = Math.min(1, rms * 11);
+
+              const now = performance.now();
+              if (now - startedAt < 180) {
+                if (rms < noiseFloor) noiseFloor = rms;
               }
-              if (activeRef.current && !mutedRef.current) startListeningRef.current();
-              return;
-            }
+              const baseFloor = Number.isFinite(noiseFloor) ? noiseFloor : 0.005;
+              const speechThreshold = Math.max(0.0065, Math.min(0.024, baseFloor * 1.55 + 0.003));
+
+              if (rms > speechThreshold) {
+                activeFrames += 1;
+                if (!heardSpeech && activeFrames >= 2) {
+                  heardSpeech = true;
+                  setStatusHint('Hearing you…');
+                }
+                lastSpeechAt = now;
+              } else {
+                activeFrames = 0;
+              }
+
+              if (heardSpeech && (now - lastSpeechAt > 900 || now - startedAt > 15000)) {
+                cancelCaptureRef.current = false;
+                try {
+                  mr.stop();
+                } catch {
+                  // ignore
+                }
+                return;
+              }
+              if (!heardSpeech && now - startedAt > 14000) {
+                cancelCaptureRef.current = true;
+                try {
+                  mr.stop();
+                } catch {
+                  // ignore
+                }
+                if (activeRef.current && !mutedRef.current) startListeningRef.current();
+                return;
+              }
+
+              rafLevelRef.current = window.requestAnimationFrame(tick);
+            };
 
             rafLevelRef.current = window.requestAnimationFrame(tick);
-          };
-
-          rafLevelRef.current = window.requestAnimationFrame(tick);
+          }
         } catch {
-          // AudioContext optional; user can still tap wave to send
+          setStatusHint('Listening… tap wave when done speaking');
         }
+      } else {
+        setStatusHint('Listening… tap wave when done speaking');
       }
     } catch (err) {
       stopCaptureOnly(true);
@@ -1126,13 +1150,12 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       rec.continuous = true;
       rec.interimResults = true;
 
-      // Fast 0.9s fallback to real mic recorder + live VAD if browser SpeechRecognition doesn't bind
+      // 2.4s fallback to real mic recorder + live VAD if browser SpeechRecognition never binds
       audioWatchdogRef.current = window.setTimeout(() => {
         if (!activeRef.current || recRef.current !== rec || audioBound || gotAnySpeech) return;
-        forceRecorderRef.current = true;
         stopCaptureOnly(true);
         void startRecorderVadTurn();
-      }, 900);
+      }, 2400);
 
       rec.onaudiostart = () => {
         audioBound = true;
@@ -1144,12 +1167,20 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
       rec.onspeechstart = () => {
         audioBound = true;
+        if (audioWatchdogRef.current) {
+          window.clearTimeout(audioWatchdogRef.current);
+          audioWatchdogRef.current = null;
+        }
         micLevelRef.current = 0.52;
       };
 
       rec.onresult = (event) => {
         if (!activeRef.current || recRef.current !== rec) return;
         audioBound = true;
+        if (audioWatchdogRef.current) {
+          window.clearTimeout(audioWatchdogRef.current);
+          audioWatchdogRef.current = null;
+        }
         let finalChunk = '';
         let interimChunk = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1192,7 +1223,14 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
           setStatusHint('No microphone found on this device');
           return;
         }
-        forceRecorderRef.current = true;
+        if (code === 'no-speech') {
+          stopCaptureOnly(true);
+          if (!mutedRef.current) startListeningRef.current();
+          return;
+        }
+        if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
+          forceRecorderRef.current = true;
+        }
         stopCaptureOnly(true);
         void startRecorderVadTurn();
       };
@@ -1208,8 +1246,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
           return;
         }
 
-        if (!gotAnySpeech && (!audioBound || Date.now() - startedAt < 2200)) {
-          forceRecorderRef.current = true;
+        if (!gotAnySpeech && !audioBound && Date.now() - startedAt < 1800) {
           void startRecorderVadTurn();
           return;
         }

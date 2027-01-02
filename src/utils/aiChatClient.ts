@@ -110,6 +110,8 @@ export async function transcribeAudioClip(
   const baseUrl = AI_WORKER_URL.replace(/\/+$/, '');
   const cleanMime = (audioMimeType.split(';')[0] || 'audio/webm').trim();
   const endpoint = `${baseUrl}/transcribe`;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 11000);
 
   try {
     if (!transcribeEndpointMissing) {
@@ -121,6 +123,7 @@ export async function transcribeAudioClip(
           audioMimeType: cleanMime,
           ...(language ? { language } : {}),
         }),
+        signal: controller.signal,
       });
 
       if (res.ok) {
@@ -129,16 +132,18 @@ export async function transcribeAudioClip(
         return { text: txt };
       }
 
-      if (res.status === 413) {
+      if (res.status === 413 || res.status === 502) {
         return { text: '' };
       }
 
-      if (res.status === 404 || res.status === 405 || res.status === 400) {
+      if (res.status === 404 || res.status === 405) {
         transcribeEndpointMissing = true;
+      } else {
+        return { text: '', unavailable: true };
       }
     }
 
-    // Fallback for live Worker deployments where /transcribe isn't deployed yet
+    // Fallback for older Worker deployments where /transcribe isn't deployed yet
     const fallbackRes = await fetch(baseUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -156,6 +161,7 @@ export async function transcribeAudioClip(
           },
         ],
       }),
+      signal: controller.signal,
     });
 
     if (!fallbackRes.ok) {
@@ -180,6 +186,8 @@ export async function transcribeAudioClip(
     return { text: cleaned };
   } catch {
     return { text: '', unavailable: true };
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
@@ -208,7 +216,7 @@ export async function requestNeuralTts(opts: {
     });
 
     if (!res.ok) {
-      if (res.status === 404 || res.status === 405 || res.status === 400 || res.status === 503) {
+      if (res.status === 404 || res.status === 405) {
         ttsEndpointMissing = true;
       }
       return null;
