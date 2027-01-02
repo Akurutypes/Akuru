@@ -105,56 +105,73 @@ export async function transcribeAudioClip(
   language?: string
 ): Promise<{ text: string; unavailable?: boolean }> {
   const baseUrl = AI_WORKER_URL.replace(/\/+$/, '');
+  const cleanMime = (audioMimeType.split(';')[0] || 'audio/webm').trim();
   const endpoint = `${baseUrl}/transcribe`;
+
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         audioBase64,
-        audioMimeType,
+        audioMimeType: cleanMime,
         ...(language ? { language } : {}),
       }),
     });
+
     if (res.ok) {
       const data = (await res.json()) as { text?: string };
       const txt = typeof data?.text === 'string' ? data.text.trim() : '';
       if (txt) return { text: txt };
-    }
-    if (res.status !== 404 && res.status !== 405 && res.ok) {
       return { text: '' };
     }
-    // Fallback for Worker deployments that haven't added /transcribe yet:
-    // POST / already supports audioBase64 via Whisper + Gemini multimodal.
-    if (res.status === 404 || res.status === 405) {
-      const fallbackRes = await fetch(baseUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'groq',
-          stream: false,
-          webSearch: false,
-          audioBase64,
-          audioMimeType,
-          messages: [
-            {
-              role: 'user',
-              content:
-                'Transcribe the exact spoken words in this audio clip verbatim. Reply ONLY with the exact spoken words, nothing else.',
-            },
-          ],
-        }),
-      });
-      if (!fallbackRes.ok) return { text: '', unavailable: true };
-      const data = (await fallbackRes.json()) as { response?: string };
-      const raw = typeof data?.response === 'string' ? data.response : '';
-      const transcriptMatch = raw.match(/\*\*Transcript:\*\*\s*\n>\s*([^\n]+)/i);
-      const cleaned = (transcriptMatch ? transcriptMatch[1] : raw)
-        .replace(/^["'`]+|["'`]+$/g, '')
-        .trim();
-      return { text: cleaned };
+
+    if (res.status === 413) {
+      return { text: '' };
     }
-    return { text: '' };
+
+    // Fallback for live Worker deployments where /transcribe isn't deployed yet
+    // (old worker returns 400 "Please send a non-empty user message" or 404/405).
+    const fallbackRes = await fetch(baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'groq',
+        stream: false,
+        webSearch: false,
+        audioBase64,
+        audioMimeType: cleanMime,
+        messages: [
+          {
+            role: 'user',
+            content:
+              'Transcribe the exact spoken words in this audio clip verbatim. Reply ONLY with the exact spoken words, nothing else.',
+          },
+        ],
+      }),
+    });
+
+    if (!fallbackRes.ok) {
+      return { text: '', unavailable: true };
+    }
+
+    const data = (await fallbackRes.json()) as { response?: string };
+    const raw = typeof data?.response === 'string' ? data.response : '';
+    if (!raw.trim() || /couldn[’']?t detect clear speech/i.test(raw)) {
+      return { text: '' };
+    }
+
+    // Extract blockquote lines if worker returned "**Transcript:**\n> ..."
+    const headerMatch = raw.match(/\*\*Transcript:\*\*\s*\n((?:\s*>[^\n]*\n?)+)/i);
+    const extracted = headerMatch
+      ? headerMatch[1]
+          .split('\n')
+          .map((line) => line.replace(/^\s*>\s?/, ''))
+          .join(' ')
+      : raw;
+
+    const cleaned = extracted.replace(/^["'`]+|["'`]+$/g, '').trim();
+    return { text: cleaned };
   } catch {
     return { text: '', unavailable: true };
   }
@@ -655,7 +672,7 @@ export async function requestVoiceChatReply(opts: {
     return m;
   });
 
-  const candidates = ['groq', 'nvidia', 'openrouter'];
+  const candidates = ['auto', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
   for (let i = 0; i < candidates.length; i++) {
     try {
       return await fetchOneAttempt(
@@ -672,7 +689,7 @@ export async function requestVoiceChatReply(opts: {
         () => {},
         undefined,
         undefined,
-        9500
+        12000
       );
     } catch (err) {
       if (opts.signal.aborted) throw err;

@@ -1516,7 +1516,7 @@ async function transcribeWithGroq(env, audioBase64, audioMimeType, language = ''
   if (!isSecretSet(env.GROQ_API_KEY)) return '';
   try {
     const bytes = base64ToBytes(audioBase64);
-    const mime = audioMimeType || 'audio/mpeg';
+    const mime = (String(audioMimeType || 'audio/mpeg').split(';')[0] || 'audio/mpeg').trim();
     const ext = mime.includes('wav')
       ? 'wav'
       : mime.includes('ogg')
@@ -1618,9 +1618,11 @@ async function callGemini(
         });
       }
       if (audioBase64) {
+        const cleanAudioMime =
+          (String(audioMimeType || 'audio/mpeg').split(';')[0] || 'audio/mpeg').trim();
         parts.unshift({
           inline_data: {
-            mime_type: audioMimeType || 'audio/mpeg',
+            mime_type: cleanAudioMime,
             data: stripDataUrlPrefix(audioBase64),
           },
         });

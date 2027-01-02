@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioLines, Captions, Mic, MicOff, Volume2, X } from 'lucide-react';
+import { AudioLines, Captions, Mic, MicOff, X } from 'lucide-react';
 import { requestVoiceChatReply, transcribeAudioClip } from '../utils/aiChatClient';
 import type { AiLocationPayload } from '../utils/aiLocation';
 import type { AiMemoryPayload } from '../utils/aiMemory';
@@ -20,6 +20,8 @@ type SpeechRecLike = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   onresult: ((e: {
     resultIndex: number;
     results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
@@ -72,6 +74,292 @@ function splitSpeechChunks(text: string): string[] {
   return chunks.length > 0 ? chunks : [clean];
 }
 
+export function unlockBrowserSpeech(): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.resume?.();
+    const primer = new SpeechSynthesisUtterance(' ');
+    primer.volume = 0;
+    primer.rate = 10;
+    window.speechSynthesis.speak(primer);
+  } catch {
+    // ignore browser restrictions
+  }
+}
+
+interface SpeechWaveCanvasProps {
+  phase: VoicePhase;
+  micLevelRef: React.MutableRefObject<number>;
+  botEnergyRef: React.MutableRefObject<number>;
+}
+
+const SpeechWaveCanvas: React.FC<SpeechWaveCanvasProps> = ({
+  phase,
+  micLevelRef,
+  botEnergyRef,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    let smoothedEnergy = 0.08;
+    let t = 0;
+    const barCount = 19;
+    const barHeights = new Float32Array(barCount);
+
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.max(240, Math.round(rect.width * dpr));
+      const targetH = Math.max(240, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = Math.min(w, h) * 0.41;
+
+      const styles = getComputedStyle(document.documentElement);
+      const accent = styles.getPropertyValue('--accent').trim() || '#8ab4f8';
+      const coral = styles.getPropertyValue('--coral').trim() || '#f28b82';
+      const muted = styles.getPropertyValue('--text-muted').trim() || '#9aa0a6';
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+
+      const currentPhase = phaseRef.current;
+      t += currentPhase === 'speaking' ? 0.068 : currentPhase === 'thinking' ? 0.052 : 0.036;
+
+      // Decay bot word impulse gradually while keeping natural speech cadence
+      if (currentPhase === 'speaking') {
+        botEnergyRef.current *= 0.91;
+        const cadence =
+          0.34 +
+          0.22 * Math.abs(Math.sin(t * 2.7)) +
+          0.14 * Math.abs(Math.sin(t * 4.9 + 0.8)) +
+          0.08 * Math.sin(t * 7.3);
+        const target = Math.min(1, Math.max(cadence, botEnergyRef.current));
+        smoothedEnergy += (target - smoothedEnergy) * 0.24;
+      } else if (currentPhase === 'listening') {
+        const mic = micLevelRef.current;
+        const idleBreath = 0.09 + 0.04 * Math.sin(t * 1.4);
+        const target = Math.max(idleBreath, Math.min(1, mic));
+        smoothedEnergy += (target - smoothedEnergy) * 0.22;
+      } else if (currentPhase === 'thinking') {
+        const target = 0.28 + 0.09 * Math.sin(t * 2.1);
+        smoothedEnergy += (target - smoothedEnergy) * 0.14;
+      } else {
+        smoothedEnergy += (0.04 - smoothedEnergy) * 0.12;
+      }
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1) Reactive outer halo + concentric wave rings
+      const baseColor =
+        currentPhase === 'error' ? coral : currentPhase === 'paused' ? muted : accent;
+
+      const glowGrad = ctx.createRadialGradient(
+        cx,
+        cy,
+        radius * 0.18,
+        cx,
+        cy,
+        radius * (1.08 + smoothedEnergy * 0.28)
+      );
+      glowGrad.addColorStop(
+        0,
+        currentPhase === 'speaking'
+          ? isDark
+            ? 'rgba(138, 180, 248, 0.30)'
+            : 'rgba(26, 115, 232, 0.22)'
+          : currentPhase === 'listening'
+            ? isDark
+              ? `rgba(138, 180, 248, ${0.12 + smoothedEnergy * 0.2})`
+              : `rgba(26, 115, 232, ${0.09 + smoothedEnergy * 0.16})`
+            : isDark
+              ? 'rgba(138, 180, 248, 0.10)'
+              : 'rgba(26, 115, 232, 0.08)'
+      );
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 1.38, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Concentric pulse rings driven by speech energy
+      const ringCount = currentPhase === 'speaking' ? 3 : 2;
+      for (let r = 0; r < ringCount; r++) {
+        const waveCycle = (t * 0.45 + r / ringCount) % 1;
+        const rRadius =
+          radius * (0.78 + waveCycle * (0.28 + smoothedEnergy * 0.22));
+        const alpha =
+          currentPhase === 'paused' || currentPhase === 'error'
+            ? 0.12
+            : Math.max(0, (1 - waveCycle) * (0.22 + smoothedEnergy * 0.38));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = (1.6 + smoothedEnergy * 1.4) * dpr;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Main circular speech stage border
+      ctx.save();
+      ctx.fillStyle = isDark ? 'rgba(30, 31, 32, 0.78)' : 'rgba(255, 255, 255, 0.88)';
+      ctx.strokeStyle = baseColor;
+      ctx.globalAlpha = currentPhase === 'paused' ? 0.35 : 0.48 + smoothedEnergy * 0.45;
+      ctx.lineWidth = (currentPhase === 'speaking' ? 2.4 : 1.8) * dpr;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * (0.79 + smoothedEnergy * 0.05), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Clip interior of speech stage for flowing wave ribbons & bars
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * (0.76 + smoothedEnergy * 0.05), 0, Math.PI * 2);
+      ctx.clip();
+
+      const spanW = radius * 1.54;
+      const startX = cx - spanW / 2;
+
+      // 2) Flowing multi-ribbon sine waves responding to speech energy
+      const waveConfigs = [
+        { amp: 0.36, freq: 2.3, speed: 1.8, alpha: 0.32, width: 2.6, color: accent },
+        { amp: 0.28, freq: 3.1, speed: -2.4, alpha: 0.24, width: 2.0, color: '#60a5fa' },
+        { amp: 0.22, freq: 4.0, speed: 3.1, alpha: 0.2, width: 1.6, color: '#a78bfa' },
+      ];
+
+      for (const cfg of waveConfigs) {
+        if (currentPhase === 'error') continue;
+        ctx.save();
+        ctx.globalAlpha =
+          currentPhase === 'speaking'
+            ? cfg.alpha + smoothedEnergy * 0.32
+            : currentPhase === 'listening'
+              ? cfg.alpha * 0.75 + smoothedEnergy * 0.25
+              : cfg.alpha * 0.55;
+        ctx.strokeStyle = currentPhase === 'paused' ? muted : cfg.color;
+        ctx.lineWidth = cfg.width * dpr;
+        ctx.beginPath();
+        const steps = 64;
+        for (let i = 0; i <= steps; i++) {
+          const p = i / steps;
+          const x = startX + p * spanW;
+          const windowFade = Math.sin(p * Math.PI);
+          const waveY =
+            Math.sin(p * Math.PI * cfg.freq + t * cfg.speed) *
+            radius *
+            cfg.amp *
+            smoothedEnergy *
+            windowFade;
+          const y = cy + waveY;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3) 19 responsive symmetric vertical speech bars across center
+      const totalBarSpan = radius * 1.24;
+      const stepX = totalBarSpan / (barCount - 1);
+      const barWidth = Math.max(3 * dpr, stepX * 0.44);
+      const maxBarH = radius * 0.94;
+      const minBarH = 5.5 * dpr;
+
+      for (let i = 0; i < barCount; i++) {
+        const norm = (i / (barCount - 1)) * 2 - 1; // -1 .. +1
+        const bell = Math.cos(norm * Math.PI * 0.48); // tall center, tapered edges
+
+        let desired = minBarH;
+        if (currentPhase === 'speaking') {
+          const ripple =
+            0.52 +
+            0.3 * Math.sin(t * 5.4 - Math.abs(norm) * 3.8) +
+            0.18 * Math.cos(t * 8.1 + i * 0.9);
+          desired = minBarH + maxBarH * bell * smoothedEnergy * Math.max(0.28, ripple);
+        } else if (currentPhase === 'listening') {
+          const micWave =
+            0.55 + 0.45 * Math.sin(t * 4.2 + i * 0.65);
+          desired =
+            minBarH +
+            maxBarH * bell * (0.08 + smoothedEnergy * 0.85 * micWave);
+        } else if (currentPhase === 'thinking') {
+          const sweep = Math.max(0, Math.sin(t * 3.2 - i * 0.45));
+          desired = minBarH + maxBarH * 0.34 * bell * (0.25 + sweep * 0.75);
+        } else {
+          desired = minBarH + 2 * dpr * bell;
+        }
+
+        barHeights[i] += (desired - barHeights[i]) * 0.28;
+        const bh = Math.max(minBarH, barHeights[i]);
+        const bx = cx + norm * (totalBarSpan / 2) - barWidth / 2;
+        const by = cy - bh / 2;
+
+        ctx.save();
+        ctx.fillStyle =
+          currentPhase === 'error'
+            ? coral
+            : currentPhase === 'paused'
+              ? muted
+              : accent;
+        ctx.globalAlpha =
+          currentPhase === 'speaking'
+            ? 0.82 + bell * 0.18
+            : currentPhase === 'listening'
+              ? 0.68 + smoothedEnergy * 0.32
+              : currentPhase === 'thinking'
+                ? 0.72
+                : 0.42;
+        ctx.beginPath();
+        const r = Math.min(barWidth / 2, bh / 2);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(bx, by, barWidth, bh, r);
+        } else {
+          ctx.moveTo(bx + r, by);
+          ctx.arcTo(bx + barWidth, by, bx + barWidth, by + bh, r);
+          ctx.arcTo(bx + barWidth, by + bh, bx, by + bh, r);
+          ctx.arcTo(bx, by + bh, bx, by, r);
+          ctx.arcTo(bx, by, bx + barWidth, by, r);
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+      rafId = window.requestAnimationFrame(draw);
+    };
+
+    rafId = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [botEnergyRef, micLevelRef]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="w-[276px] h-[276px] sm:w-[324px] sm:h-[324px] block pointer-events-none"
+    />
+  );
+};
+
 export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
   open,
   speechLang,
@@ -87,7 +375,6 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
   const [heardText, setHeardText] = useState('');
   const [replyText, setReplyText] = useState('');
   const [statusHint, setStatusHint] = useState('Speak whenever you’re ready');
-  const [audioLevel, setAudioLevel] = useState(0);
   const [turnCount, setTurnCount] = useState(0);
   const [usingRecorder, setUsingRecorder] = useState(false);
 
@@ -105,8 +392,13 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
   const abortRef = useRef<AbortController | null>(null);
   const recRef = useRef<SpeechRecLike | null>(null);
   const silenceTimerRef = useRef<number | null>(null);
+  const audioWatchdogRef = useRef<number | null>(null);
   const speechBufRef = useRef({ final: '', interim: '' });
   const forceRecorderRef = useRef(false);
+
+  // Canvas animation driver refs (60fps, zero React re-render overhead)
+  const micLevelRef = useRef(0);
+  const botEnergyRef = useRef(0);
 
   // MediaRecorder + Web Audio VAD refs
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -116,17 +408,35 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
   const chunksRef = useRef<Blob[]>([]);
   const cancelCaptureRef = useRef(false);
   const speechEpochRef = useRef(0);
+  const ttsKeepAliveRef = useRef<number | null>(null);
+  const ttsFallbackTimerRef = useRef<number | null>(null);
 
   const clearTimersAndAudio = useCallback(() => {
     if (silenceTimerRef.current) {
       window.clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
+    if (audioWatchdogRef.current) {
+      window.clearTimeout(audioWatchdogRef.current);
+      audioWatchdogRef.current = null;
+    }
     if (rafLevelRef.current) {
       window.cancelAnimationFrame(rafLevelRef.current);
       rafLevelRef.current = null;
     }
-    setAudioLevel(0);
+    micLevelRef.current = 0;
+  }, []);
+
+  const clearTtsTimers = useCallback(() => {
+    if (ttsKeepAliveRef.current) {
+      window.clearInterval(ttsKeepAliveRef.current);
+      ttsKeepAliveRef.current = null;
+    }
+    if (ttsFallbackTimerRef.current) {
+      window.clearTimeout(ttsFallbackTimerRef.current);
+      ttsFallbackTimerRef.current = null;
+    }
+    botEnergyRef.current = 0;
   }, []);
 
   const stopCaptureOnly = useCallback(
@@ -137,6 +447,8 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       const rec = recRef.current;
       recRef.current = null;
       if (rec) {
+        rec.onaudiostart = null;
+        rec.onspeechstart = null;
         rec.onresult = null;
         rec.onerror = null;
         rec.onend = null;
@@ -173,79 +485,145 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
   const stopAll = useCallback(() => {
     speechEpochRef.current += 1;
+    clearTtsTimers();
     abortRef.current?.abort();
     abortRef.current = null;
     stopCaptureOnly(true);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
-  }, [stopCaptureOnly]);
+  }, [clearTtsTimers, stopCaptureOnly]);
 
   const startListeningRef = useRef<() => void>(() => {});
 
-  const speakResponse = useCallback((text: string) => {
-    if (!activeRef.current) return;
-    const clean = cleanTextForSpeech(text);
-    if (!clean) {
-      if (!mutedRef.current) startListeningRef.current();
-      else setPhase('paused');
-      return;
-    }
-
-    setReplyText(clean);
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setPhase('speaking');
-      setStatusHint('Voice playback isn’t supported in this browser — reading caption');
-      globalThis.setTimeout(() => {
-        if (!activeRef.current) return;
+  const speakResponse = useCallback(
+    (text: string) => {
+      if (!activeRef.current) return;
+      const clean = cleanTextForSpeech(text);
+      if (!clean) {
         if (!mutedRef.current) startListeningRef.current();
         else setPhase('paused');
-      }, 2800);
-      return;
-    }
-
-    const epoch = ++speechEpochRef.current;
-    window.speechSynthesis.cancel();
-    setPhase('speaking');
-    setStatusHint('Tap orb to interrupt');
-
-    const chunks = splitSpeechChunks(clean);
-    const voices = window.speechSynthesis.getVoices?.() || [];
-    const targetPrefix = langRef.current === 'si-LK' ? 'si' : 'en';
-    const preferredVoice =
-      voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix) && v.localService) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
-      null;
-
-    let idx = 0;
-    const speakNext = () => {
-      if (!activeRef.current || speechEpochRef.current !== epoch) return;
-      if (idx >= chunks.length) {
-        if (!mutedRef.current) startListeningRef.current();
-        else {
-          setPhase('paused');
-          setStatusHint('Microphone muted');
-        }
         return;
       }
 
-      const utter = new SpeechSynthesisUtterance(chunks[idx++]);
-      utter.lang = langRef.current;
-      if (preferredVoice) utter.voice = preferredVoice;
-      utter.rate = 1.02;
-      utter.onend = () => {
-        speakNext();
-      };
-      utter.onerror = () => {
-        if (!activeRef.current || speechEpochRef.current !== epoch) return;
-        if (!mutedRef.current) startListeningRef.current();
-        else setPhase('paused');
-      };
-      window.speechSynthesis.speak(utter);
-    };
+      setReplyText(clean);
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setPhase('speaking');
+        setStatusHint('Reading reply…');
+        globalThis.setTimeout(() => {
+          if (!activeRef.current) return;
+          if (!mutedRef.current) startListeningRef.current();
+          else setPhase('paused');
+        }, Math.min(6000, Math.max(2200, clean.length * 45)));
+        return;
+      }
 
-    speakNext();
-  }, []);
+      const epoch = ++speechEpochRef.current;
+      clearTtsTimers();
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume?.();
+      setPhase('speaking');
+      setStatusHint('Akuru is speaking · Tap wave to interrupt');
+      botEnergyRef.current = 0.72;
+
+      const chunks = splitSpeechChunks(clean);
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const targetPrefix = langRef.current === 'si-LK' ? 'si' : 'en';
+      const preferredVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix) && v.localService) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
+        null;
+
+      // Chrome pauses SpeechSynthesis after ~15s without periodic resume()
+      ttsKeepAliveRef.current = window.setInterval(() => {
+        if (!activeRef.current || speechEpochRef.current !== epoch) return;
+        try {
+          window.speechSynthesis.resume?.();
+        } catch {
+          // ignore
+        }
+      }, 3500);
+
+      let idx = 0;
+      const finishSpeaking = () => {
+        if (!activeRef.current || speechEpochRef.current !== epoch) return;
+        clearTtsTimers();
+        if (!mutedRef.current) {
+          window.setTimeout(() => {
+            if (activeRef.current && speechEpochRef.current === epoch && !mutedRef.current) {
+              startListeningRef.current();
+            }
+          }, 120);
+        } else {
+          setPhase('paused');
+          setStatusHint('Microphone muted');
+        }
+      };
+
+      const speakNext = () => {
+        if (!activeRef.current || speechEpochRef.current !== epoch) return;
+        if (ttsFallbackTimerRef.current) {
+          window.clearTimeout(ttsFallbackTimerRef.current);
+          ttsFallbackTimerRef.current = null;
+        }
+        if (idx >= chunks.length) {
+          finishSpeaking();
+          return;
+        }
+
+        const chunkText = chunks[idx++];
+        const utter = new SpeechSynthesisUtterance(chunkText);
+        utter.lang = langRef.current;
+        if (preferredVoice) utter.voice = preferredVoice;
+        utter.rate = 1.02;
+
+        let advanced = false;
+        const advanceOnce = () => {
+          if (advanced) return;
+          advanced = true;
+          if (ttsFallbackTimerRef.current) {
+            window.clearTimeout(ttsFallbackTimerRef.current);
+            ttsFallbackTimerRef.current = null;
+          }
+          speakNext();
+        };
+
+        utter.onstart = () => {
+          if (!activeRef.current || speechEpochRef.current !== epoch) return;
+          botEnergyRef.current = 0.85;
+        };
+
+        utter.onboundary = (ev) => {
+          if (!activeRef.current || speechEpochRef.current !== epoch) return;
+          const idxPos = typeof ev.charIndex === 'number' ? ev.charIndex : 0;
+          const slice = chunkText.slice(idxPos, idxPos + 14);
+          const wordLen = (slice.split(/\s+/)[0] || '').length;
+          botEnergyRef.current = Math.min(1, 0.56 + Math.min(wordLen, 9) * 0.05);
+        };
+
+        utter.onend = advanceOnce;
+        utter.onerror = advanceOnce;
+
+        // Safety timer if browser drops utterance end event
+        const maxWaitMs = Math.max(5500, chunkText.length * 115);
+        ttsFallbackTimerRef.current = window.setTimeout(advanceOnce, maxWaitMs);
+
+        try {
+          window.speechSynthesis.speak(utter);
+        } catch {
+          advanceOnce();
+        }
+      };
+
+      // Small delay after cancel() avoids Chrome dropping the first speak()
+      window.setTimeout(() => {
+        if (activeRef.current && speechEpochRef.current === epoch) {
+          speakNext();
+        }
+      }, 60);
+    },
+    [clearTtsTimers]
+  );
 
   const submitSpokenText = useCallback(
     async (spoken: string) => {
@@ -338,7 +716,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       cancelCaptureRef.current = false;
       setUsingRecorder(true);
       setPhase('listening');
-      setStatusHint('Speak now — pauses automatically when you finish');
+      setStatusHint('Speak now — sends automatically when you pause');
 
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
@@ -346,13 +724,14 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
       mr.onstop = () => {
         const cancelled = cancelCaptureRef.current;
-        const actualMime = mr.mimeType || mimeType || 'audio/webm';
+        const rawMime = mr.mimeType || mimeType || 'audio/webm';
+        const cleanMime = (rawMime.split(';')[0] || 'audio/webm').trim();
         const blobs = chunksRef.current;
         chunksRef.current = [];
         stopCaptureOnly(true);
         if (cancelled || !activeRef.current || blobs.length === 0) return;
 
-        const clip = new Blob(blobs, { type: actualMime });
+        const clip = new Blob(blobs, { type: cleanMime });
         if (clip.size < 450) {
           if (!mutedRef.current) startListeningRef.current();
           return;
@@ -372,10 +751,13 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
             return;
           }
           const langCode = langRef.current === 'si-LK' ? 'si' : 'en';
-          const res = await transcribeAudioClip(b64, actualMime, langCode);
+          const res = await transcribeAudioClip(b64, cleanMime, langCode);
           if (!activeRef.current) return;
           if (res.text) {
             void submitSpokenText(res.text);
+          } else if (res.unavailable) {
+            setPhase('error');
+            setStatusHint('Could not connect to voice server — tap wave to retry');
           } else {
             setStatusHint('Didn’t catch that — speak again');
             if (!mutedRef.current) startListeningRef.current();
@@ -386,7 +768,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
       mr.start(200);
 
-      // Web Audio VAD + live orb audio level
+      // Web Audio VAD + real-time wave reactivity
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -394,6 +776,9 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
         try {
           const ctx = new AudioCtx();
           audioCtxRef.current = ctx;
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
           const src = ctx.createMediaStreamSource(stream);
           const analyser = ctx.createAnalyser();
           analyser.fftSize = 512;
@@ -403,6 +788,9 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
           let heardSpeech = false;
           let lastSpeechAt = performance.now();
           const startedAt = performance.now();
+          let floorSum = 0;
+          let floorCount = 0;
+          let noiseFloor = 0.008;
 
           const tick = () => {
             if (!activeRef.current || mediaRecorderRef.current !== mr) return;
@@ -413,16 +801,23 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
               sum += v * v;
             }
             const rms = Math.sqrt(sum / data.length);
-            setAudioLevel(Math.min(1, rms * 6.5));
+            micLevelRef.current = Math.min(1, rms * 8.5);
 
             const now = performance.now();
-            if (rms > 0.028) {
+            if (now - startedAt < 280) {
+              floorSum += rms;
+              floorCount += 1;
+              noiseFloor = floorSum / floorCount;
+            }
+            const speechThreshold = Math.max(0.011, Math.min(0.035, noiseFloor * 2.2));
+
+            if (rms > speechThreshold) {
               if (!heardSpeech) {
                 heardSpeech = true;
                 setStatusHint('Listening…');
               }
               lastSpeechAt = now;
-            } else if (heardSpeech && now - lastSpeechAt > 1250) {
+            } else if (heardSpeech && now - lastSpeechAt > 1150) {
               cancelCaptureRef.current = false;
               try {
                 mr.stop();
@@ -430,8 +825,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
                 // ignore
               }
               return;
-            } else if (!heardSpeech && now - startedAt > 15000) {
-              // Restart clean window so we don't upload long silent recordings
+            } else if (!heardSpeech && now - startedAt > 14000) {
               cancelCaptureRef.current = true;
               try {
                 mr.stop();
@@ -447,7 +841,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
           rafLevelRef.current = window.requestAnimationFrame(tick);
         } catch {
-          // AudioContext optional; user can still tap orb to send
+          // AudioContext optional; user can still tap wave to send
         }
       }
     } catch (err) {
@@ -457,6 +851,9 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setPhase('error');
         setStatusHint('Microphone permission blocked — allow mic access in browser settings');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setPhase('error');
+        setStatusHint('No microphone found on this device');
       } else {
         setPhase('error');
         setStatusHint('Could not access your microphone');
@@ -473,7 +870,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
     if (typeof window !== 'undefined' && !window.isSecureContext) {
       setPhase('error');
-      setStatusHint('Voice mode requires HTTPS');
+      setStatusHint('Speech mode requires HTTPS');
       return;
     }
 
@@ -489,6 +886,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
     speechBufRef.current = { final: '', interim: '' };
     const startedAt = Date.now();
     let gotAnySpeech = false;
+    let audioBound = false;
 
     const commitBufferedSpeech = () => {
       const text = `${speechBufRef.current.final} ${speechBufRef.current.interim}`.trim();
@@ -507,8 +905,31 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       rec.continuous = true;
       rec.interimResults = true;
 
+      // If browser SpeechRecognition doesn't bind the mic within 1.4s (common in iframes/Brave/some desktop browsers),
+      // switch straight to real getUserMedia + Web Audio wave + server transcription.
+      audioWatchdogRef.current = window.setTimeout(() => {
+        if (!activeRef.current || recRef.current !== rec || audioBound || gotAnySpeech) return;
+        forceRecorderRef.current = true;
+        stopCaptureOnly(true);
+        void startRecorderVadTurn();
+      }, 1400);
+
+      rec.onaudiostart = () => {
+        audioBound = true;
+        if (audioWatchdogRef.current) {
+          window.clearTimeout(audioWatchdogRef.current);
+          audioWatchdogRef.current = null;
+        }
+      };
+
+      rec.onspeechstart = () => {
+        audioBound = true;
+        micLevelRef.current = 0.45;
+      };
+
       rec.onresult = (event) => {
         if (!activeRef.current || recRef.current !== rec) return;
+        audioBound = true;
         let finalChunk = '';
         let interimChunk = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -525,13 +946,13 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
         if (preview) {
           gotAnySpeech = true;
           setHeardText(preview);
-          setAudioLevel(0.45 + Math.random() * 0.35);
+          micLevelRef.current = 0.55 + Math.random() * 0.35;
           if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
           silenceTimerRef.current = window.setTimeout(() => {
             if (activeRef.current && recRef.current === rec) {
               commitBufferedSpeech();
             }
-          }, 1150);
+          }, 1100);
         }
       };
 
@@ -550,30 +971,16 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
           setStatusHint('No microphone found on this device');
           return;
         }
-        if (
-          code === 'network' ||
-          code === 'service-not-allowed' ||
-          code === 'language-not-supported'
-        ) {
-          forceRecorderRef.current = true;
-          stopCaptureOnly(true);
-          void startRecorderVadTurn();
-          return;
-        }
-        if (code === 'no-speech' && activeRef.current && !mutedRef.current) {
-          // Wait gracefully; onend will restart
-          return;
-        }
+        // Any other error (network, service-not-allowed, language-not-supported, no-speech, aborted) -> reliable recorder
+        forceRecorderRef.current = true;
+        stopCaptureOnly(true);
+        void startRecorderVadTurn();
       };
 
       rec.onend = () => {
         if (!activeRef.current || recRef.current !== rec) return;
         recRef.current = null;
-        if (silenceTimerRef.current) {
-          window.clearTimeout(silenceTimerRef.current);
-          silenceTimerRef.current = null;
-        }
-        setAudioLevel(0);
+        clearTimersAndAudio();
 
         const buffered = `${speechBufRef.current.final} ${speechBufRef.current.interim}`.trim();
         if (buffered) {
@@ -581,8 +988,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
           return;
         }
 
-        // If browser SpeechRecognition silently died right after starting, switch to MediaRecorder VAD
-        if (!gotAnySpeech && Date.now() - startedAt < 900) {
+        if (!gotAnySpeech && (!audioBound || Date.now() - startedAt < 2500)) {
           forceRecorderRef.current = true;
           void startRecorderVadTurn();
           return;
@@ -602,7 +1008,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       forceRecorderRef.current = true;
       void startRecorderVadTurn();
     }
-  }, [startRecorderVadTurn, stopCaptureOnly, submitSpokenText]);
+  }, [clearTimersAndAudio, startRecorderVadTurn, stopCaptureOnly, submitSpokenText]);
 
   startListeningRef.current = startListening;
 
@@ -623,7 +1029,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
     const timer = window.setTimeout(() => {
       if (activeRef.current) startListeningRef.current();
-    }, 80);
+    }, 90);
 
     return () => {
       window.clearTimeout(timer);
@@ -646,9 +1052,12 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
 
   if (!open) return null;
 
-  const handleOrbTap = () => {
+  const handleWaveTap = () => {
+    unlockBrowserSpeech();
+
     if (phase === 'speaking') {
       speechEpochRef.current += 1;
+      clearTtsTimers();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -674,6 +1083,11 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       const buffered = `${speechBufRef.current.final} ${speechBufRef.current.interim}`.trim();
       if (buffered) {
         void submitSpokenText(buffered);
+      } else {
+        // If SpeechRecognition isn't capturing yet, switch directly to live audio VAD wave mode
+        forceRecorderRef.current = true;
+        stopCaptureOnly(true);
+        void startRecorderVadTurn();
       }
       return;
     }
@@ -686,6 +1100,7 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
   };
 
   const handleToggleMute = () => {
+    unlockBrowserSpeech();
     if (muted) {
       setMuted(false);
       mutedRef.current = false;
@@ -712,15 +1127,6 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       }, 120);
     }
   };
-
-  const orbScale =
-    phase === 'listening'
-      ? 1 + audioLevel * 0.24
-      : phase === 'speaking'
-        ? 1.07
-        : phase === 'thinking'
-          ? 0.96
-          : 1;
 
   return (
     <div
@@ -771,81 +1177,28 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
         </div>
       </header>
 
-      {/* Center reactive orb + live captions */}
-      <main className="flex-1 min-h-0 flex flex-col items-center justify-center px-6 gap-8">
-        <div className="relative flex items-center justify-center">
-          {/* Outer atmospheric halo */}
-          <div
-            aria-hidden="true"
-            style={{
-              transform: `scale(${orbScale * 1.18})`,
-              transition: 'transform 140ms ease-out',
-            }}
-            className={`absolute w-52 h-52 sm:w-60 sm:h-60 rounded-full blur-2xl opacity-35 pointer-events-none ${
-              phase === 'error'
-                ? 'bg-[var(--coral)]'
-                : phase === 'paused'
-                  ? 'bg-[var(--border-strong)]'
-                  : 'bg-[var(--accent)]'
-            }`}
-          />
-
-          {/* Main interactive orb */}
-          <button
-            type="button"
-            onClick={handleOrbTap}
-            aria-label={
-              phase === 'speaking'
-                ? 'Tap to interrupt speaking'
-                : phase === 'listening'
-                  ? 'Tap when finished speaking'
-                  : 'Resume voice conversation'
-            }
-            style={{
-              transform: `scale(${orbScale})`,
-              transition: 'transform 120ms ease-out',
-            }}
-            className={`relative w-40 h-40 sm:w-48 sm:h-48 rounded-full flex items-center justify-center cursor-pointer border transition-colors ${
-              phase === 'speaking'
-                ? 'border-[var(--accent)] bg-[radial-gradient(circle_at_35%_30%,var(--accent),#1a73e8_65%,#0b2545_100%)] text-white shadow-[0_0_50px_rgba(138,180,248,0.28)]'
-                : phase === 'thinking'
-                  ? 'border-[var(--accent)]/60 bg-[radial-gradient(circle_at_35%_30%,rgba(138,180,248,0.45),var(--surface)_75%)] text-[var(--accent)]'
-                  : phase === 'error'
-                    ? 'border-[var(--coral)]/60 bg-[var(--surface)] text-[var(--coral)]'
-                    : phase === 'paused'
-                      ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-muted)]'
-                      : 'border-[var(--accent)]/70 bg-[radial-gradient(circle_at_35%_30%,rgba(138,180,248,0.38),var(--surface)_72%)] text-[var(--text)]'
-            }`}
-          >
-            {phase === 'thinking' ? (
-              <span className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="w-2.5 h-2.5 rounded-full bg-current animate-bounce" />
-                <span
-                  className="w-2.5 h-2.5 rounded-full bg-current animate-bounce"
-                  style={{ animationDelay: '0.15s' }}
-                />
-                <span
-                  className="w-2.5 h-2.5 rounded-full bg-current animate-bounce"
-                  style={{ animationDelay: '0.3s' }}
-                />
-              </span>
-            ) : phase === 'speaking' ? (
-              <Volume2 className="w-11 h-11 animate-pulse" />
-            ) : phase === 'paused' ? (
-              <MicOff className="w-10 h-10" />
-            ) : (
-              <AudioLines
-                className={`w-12 h-12 ${phase === 'listening' ? 'text-[var(--accent)]' : ''}`}
-              />
-            )}
-          </button>
-        </div>
+      {/* Center Big Reactive Speech Wave + live captions */}
+      <main className="flex-1 min-h-0 flex flex-col items-center justify-center px-6 gap-5">
+        <button
+          type="button"
+          onClick={handleWaveTap}
+          aria-label={
+            phase === 'speaking'
+              ? 'Tap wave to interrupt speaking'
+              : phase === 'listening'
+                ? 'Tap when finished speaking'
+                : 'Resume voice conversation'
+          }
+          className="relative rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-none select-none transition-transform active:scale-[0.98]"
+        >
+          <SpeechWaveCanvas phase={phase} micLevelRef={micLevelRef} botEnergyRef={botEnergyRef} />
+        </button>
 
         <div className="w-full max-w-[540px] flex flex-col items-center text-center gap-3">
           <div className="text-[13.5px] font-medium text-[var(--text-muted)]">{statusHint}</div>
 
           {showCaptions && (heardText || replyText) && (
-            <div className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left flex flex-col gap-1.5 max-h-[160px] overflow-y-auto thin-scroll">
+            <div className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left flex flex-col gap-1.5 max-h-[150px] overflow-y-auto thin-scroll">
               {heardText && (
                 <p className="m-0 text-[13px] text-[var(--text-muted)] leading-relaxed">
                   <span className="font-semibold text-[var(--text)]">You: </span>
