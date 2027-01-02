@@ -1120,14 +1120,14 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
     }
 
     const Ctor = getSpeechRec();
-    if (!Ctor || forceRecorderRef.current) {
+    if (!Ctor || forceRecorderRef.current || langRef.current === 'si-LK') {
       void startRecorderVadTurn();
       return;
     }
 
     stopCaptureOnly(true);
     setPhase('listening');
-    setStatusHint(langRef.current === 'si-LK' ? 'Listening in Sinhala…' : 'Listening…');
+    setStatusHint('Listening…');
     speechBufRef.current = { final: '', interim: '' };
     const startedAt = Date.now();
     let gotAnySpeech = false;
@@ -1150,12 +1150,12 @@ export const VoiceChatModal: React.FC<VoiceChatModalProps> = ({
       rec.continuous = true;
       rec.interimResults = true;
 
-      // 2.4s fallback to real mic recorder + live VAD if browser SpeechRecognition never binds
+      // 1.6s fallback to real mic recorder + live VAD if browser SpeechRecognition never binds
       audioWatchdogRef.current = window.setTimeout(() => {
         if (!activeRef.current || recRef.current !== rec || audioBound || gotAnySpeech) return;
         stopCaptureOnly(true);
         void startRecorderVadTurn();
-      }, 2400);
+      }, 1600);
 
       rec.onaudiostart = () => {
         audioBound = true;

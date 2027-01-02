@@ -182,72 +182,27 @@ const RESIZE_CANVAS_DIMS: Record<AiImageAspectRatio, { w: number; h: number }> =
 };
 
 /**
- * Prepares a compact reference image for server-side image-to-image editing.
- * For `resize`, places the exact original image intact at the center of the
- * target aspect ratio frame with smoothly blurred edge extensions so the AI
- * preserves the exact subject, text, and composition while adapting the frame.
+ * Prepares compact reference inputs for server-side generative image editing.
+ * Always passes the clean, uncropped original image as `sourceImageDataUrl` so
+ * Gemini natively outpaints and reimagines newly extended areas without ever
+ * copying blurred borders. For `resize`, also prepares a flat-neutral padded
+ * canvas + binary mask strictly for the SD inpainting fallback.
  */
 async function prepareReferenceImage(
   srcDataUrl: string,
   targetRatio: AiImageAspectRatio,
   mode: AiImageRequestMode
-): Promise<{ sourceImageDataUrl: string; maskDataUrl?: string }> {
+): Promise<{
+  sourceImageDataUrl: string;
+  outpaintCanvasDataUrl?: string;
+  maskDataUrl?: string;
+}> {
   const img = await loadHtmlImage(srcDataUrl);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return { sourceImageDataUrl: srcDataUrl };
 
-  if (mode === 'resize') {
-    const target = RESIZE_CANVAS_DIMS[targetRatio] || RESIZE_CANVAS_DIMS['1:1'];
-    canvas.width = target.w;
-    canvas.height = target.h;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
-    // Fill extended border area with softly blurred color-matched cover background
-    const coverScale = Math.max(target.w / img.naturalWidth, target.h / img.naturalHeight);
-    const cw = img.naturalWidth * coverScale;
-    const ch = img.naturalHeight * coverScale;
-    ctx.save();
-    ctx.filter = 'blur(24px) brightness(0.94)';
-    ctx.drawImage(img, (target.w - cw) / 2, (target.h - ch) / 2, cw, ch);
-    ctx.restore();
-
-    // Draw the exact uncropped original image centered intact
-    const containScale = Math.min(target.w / img.naturalWidth, target.h / img.naturalHeight);
-    const dw = img.naturalWidth * containScale;
-    const dh = img.naturalHeight * containScale;
-    const dx = Math.round((target.w - dw) / 2);
-    const dy = Math.round((target.h - dh) / 2);
-    const rw = Math.round(dw);
-    const rh = Math.round(dh);
-    ctx.drawImage(img, dx, dy, rw, rh);
-    const sourceImageDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-
-    // Build outpaint mask: WHITE = extend/regenerate border, BLACK = preserve exact center image
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = target.w;
-    maskCanvas.height = target.h;
-    const mctx = maskCanvas.getContext('2d');
-    let maskDataUrl: string | undefined;
-    if (mctx) {
-      mctx.fillStyle = '#ffffff';
-      mctx.fillRect(0, 0, target.w, target.h);
-      const featherInset = 4;
-      mctx.fillStyle = '#000000';
-      mctx.fillRect(
-        dx + featherInset,
-        dy + featherInset,
-        Math.max(16, rw - featherInset * 2),
-        Math.max(16, rh - featherInset * 2)
-      );
-      maskDataUrl = maskCanvas.toDataURL('image/png');
-    }
-
-    return { sourceImageDataUrl, maskDataUrl };
-  }
-
-  // For edit / re-imagine: keep exact aspect ratio, downscale nicely for fast upload
+  // Clean uncropped original image (preserved intact for native AI outpainting & edits)
   const maxSide = 896;
   const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
   canvas.width = Math.max(64, Math.round(img.naturalWidth * scale));
@@ -255,7 +210,58 @@ async function prepareReferenceImage(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return { sourceImageDataUrl: canvas.toDataURL('image/jpeg', 0.86) };
+  const sourceImageDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+
+  if (mode === 'resize') {
+    const target = RESIZE_CANVAS_DIMS[targetRatio] || RESIZE_CANVAS_DIMS['1:1'];
+    const padCanvas = document.createElement('canvas');
+    padCanvas.width = target.w;
+    padCanvas.height = target.h;
+    const pctx = padCanvas.getContext('2d');
+    let outpaintCanvasDataUrl: string | undefined;
+    let maskDataUrl: string | undefined;
+
+    if (pctx) {
+      pctx.imageSmoothingEnabled = true;
+      pctx.imageSmoothingQuality = 'high';
+      // Neutral flat fill (no blurred duplicate copy!) so inpainting invents genuine scenery
+      pctx.fillStyle = '#e5e7eb';
+      pctx.fillRect(0, 0, target.w, target.h);
+
+      const containScale = Math.min(target.w / img.naturalWidth, target.h / img.naturalHeight);
+      const dw = img.naturalWidth * containScale;
+      const dh = img.naturalHeight * containScale;
+      const dx = Math.round((target.w - dw) / 2);
+      const dy = Math.round((target.h - dh) / 2);
+      const rw = Math.round(dw);
+      const rh = Math.round(dh);
+      pctx.drawImage(img, dx, dy, rw, rh);
+      outpaintCanvasDataUrl = padCanvas.toDataURL('image/jpeg', 0.88);
+
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = target.w;
+      maskCanvas.height = target.h;
+      const mctx = maskCanvas.getContext('2d');
+      if (mctx) {
+        // WHITE = regenerate brand-new matching scenery; BLACK = keep exact center image
+        mctx.fillStyle = '#ffffff';
+        mctx.fillRect(0, 0, target.w, target.h);
+        const seamInset = 6;
+        mctx.fillStyle = '#000000';
+        mctx.fillRect(
+          dx + seamInset,
+          dy + seamInset,
+          Math.max(16, rw - seamInset * 2),
+          Math.max(16, rh - seamInset * 2)
+        );
+        maskDataUrl = maskCanvas.toDataURL('image/png');
+      }
+    }
+
+    return { sourceImageDataUrl, outpaintCanvasDataUrl, maskDataUrl };
+  }
+
+  return { sourceImageDataUrl };
 }
 
 /**
@@ -613,7 +619,11 @@ export const ImageStudioModal: React.FC<ImageStudioModalProps> = ({
       const controller = new AbortController();
       abortRef.current = controller;
 
-      let preparedRef: { sourceImageDataUrl: string; maskDataUrl?: string } | null = null;
+      let preparedRef: {
+        sourceImageDataUrl: string;
+        outpaintCanvasDataUrl?: string;
+        maskDataUrl?: string;
+      } | null = null;
       try {
         preparedRef = await prepareReferenceImage(
           activeVersion.dataUrl,
@@ -626,6 +636,7 @@ export const ImageStudioModal: React.FC<ImageStudioModalProps> = ({
           quality: options.quality,
           mode: options.mode,
           sourceImageDataUrl: preparedRef.sourceImageDataUrl,
+          outpaintCanvasDataUrl: preparedRef.outpaintCanvasDataUrl,
           maskDataUrl: preparedRef.maskDataUrl,
           userId,
           signal: controller.signal,
@@ -653,24 +664,13 @@ export const ImageStudioModal: React.FC<ImageStudioModalProps> = ({
           setStatusError(
             `${err.message} Resets in ${formatResetCountdown(err.quota.resetsAt)}.`
           );
-        } else if (options.mode === 'resize' && preparedRef?.sourceImageDataUrl) {
-          // Graceful fallback: keep the exact original image cleanly extended to the target size (no quota spent!)
-          pushNewVersion({
-            dataUrl: preparedRef.sourceImageDataUrl,
-            prompt: activeVersion.prompt,
-            aspectRatio: options.aspectRatio,
-            quality: options.quality,
-            label: `Resized ${options.aspectRatio}`,
-          });
-          setActiveTool('none');
-          onNotify(
-            `Resized to ${options.aspectRatio} with seamless edges (no daily quota used)`
-          );
         } else {
           setStatusError(
             err instanceof Error && err.message
               ? err.message
-              : 'Could not update that image right now. Please try again.'
+              : options.mode === 'resize'
+                ? 'Could not reimagine and expand that image right now. Please try again.'
+                : 'Could not update that image right now. Please try again.'
           );
         }
       } finally {
@@ -716,15 +716,15 @@ export const ImageStudioModal: React.FC<ImageStudioModalProps> = ({
     });
   };
 
-  // Resize = RE-IMAGINE THE SAME IMAGE ON THE SPOT at the preferred aspect ratio
+  // Resize = TRUE AI generative outpainting to seamlessly expand & reimagine edges
   const handleReimagineAtSize = () => {
     const sizeInfo = AI_IMAGE_SIZES.find((s) => s.value === resizeRatio);
     const hint = sizeInfo ? `${sizeInfo.label} ${sizeInfo.hint.toLowerCase()} frame` : resizeRatio;
     const base = activeVersion.prompt
-      .replace(/\.?\s*Reframed and reimagined cleanly for .*$/i, '')
+      .replace(/\.?\s*(Reframed and reimagined|Outpaint and originally reimagine|Keep the exact same subject).*$/i, '')
       .trim();
     const nextPrompt =
-      `${base}. Keep the exact same subject, layout, colors, and details unchanged while seamlessly extending and reframing the edges to fill a ${hint}.`.slice(
+      `${base}. Outpaint and originally reimagine newly added areas to fill the ${hint} naturally with matching sharp scenery, textures, objects, sky, ground, and lighting. Keep the original subject, faces, text, and style faithful. Do NOT add blurred backgrounds, mirrored edges, duplicated borders, or solid bars.`.slice(
         0,
         980
       );
@@ -734,8 +734,8 @@ export const ImageStudioModal: React.FC<ImageStudioModalProps> = ({
       aspectRatio: resizeRatio,
       quality: resizeQuality,
       mode: 'resize',
-      busyLabel: `Resizing to ${resizeRatio}…`,
-      versionLabel: `Resized ${resizeRatio}`,
+      busyLabel: `Reimagining for ${resizeRatio}…`,
+      versionLabel: `Extended ${resizeRatio}`,
     });
   };
 

@@ -207,6 +207,7 @@ export async function generateAiImage(options: {
   aspectRatio: AiImageAspectRatio;
   quality: AiImageQuality;
   sourceImageDataUrl?: string;
+  outpaintCanvasDataUrl?: string;
   maskDataUrl?: string;
   mode?: AiImageRequestMode;
   userId?: string;
@@ -237,6 +238,7 @@ export async function generateAiImage(options: {
       clientId,
       ...(options.mode ? { mode: options.mode } : {}),
       ...(options.sourceImageDataUrl ? { sourceImageDataUrl: options.sourceImageDataUrl } : {}),
+      ...(options.outpaintCanvasDataUrl ? { outpaintCanvasDataUrl: options.outpaintCanvasDataUrl } : {}),
       ...(options.maskDataUrl ? { maskDataUrl: options.maskDataUrl } : {}),
       ...(options.userId ? { userId: options.userId } : {}),
     }),

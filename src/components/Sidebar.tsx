@@ -5,15 +5,19 @@ import {
   Copy,
   Download,
   FileJson,
+  HelpCircle,
+  Info,
   Keyboard,
   Languages,
   MessageSquare,
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Smile,
   Sparkles,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
 import type { Conversation, TabName, WordCategory } from '../types';
@@ -447,6 +451,58 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                 </button>
               )}
             </div>
+
+            {/* Clear site navigation for guides, troubleshooting & trust pages */}
+            <nav
+              aria-label="Guides and site pages"
+              className="mt-2 pt-2 border-t border-[var(--border)] flex flex-col gap-0.5"
+            >
+              <div className="text-[11.5px] font-medium text-[var(--text-muted)] px-3 pt-1 pb-1">
+                Guides &amp; info
+              </div>
+              <a
+                href="/guide.html"
+                className="w-full h-9 px-3 rounded-full text-[13px] font-medium text-[var(--text)] flex items-center gap-3 hover:bg-[var(--sidebar-hover)] transition-colors duration-100 no-underline"
+              >
+                <BookOpen className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">Typing Guide</span>
+              </a>
+              <a
+                href="/sinhala-keyboard-tips.html"
+                className="w-full h-9 px-3 rounded-full text-[13px] font-medium text-[var(--text)] flex items-center gap-3 hover:bg-[var(--sidebar-hover)] transition-colors duration-100 no-underline"
+              >
+                <Keyboard className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">Keyboard Tips</span>
+              </a>
+              <a
+                href="/sinhala-unicode-troubleshooting.html"
+                className="w-full h-9 px-3 rounded-full text-[13px] font-medium text-[var(--text)] flex items-center gap-3 hover:bg-[var(--sidebar-hover)] transition-colors duration-100 no-underline"
+              >
+                <Wrench className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">Fix Broken Text</span>
+              </a>
+              <a
+                href="/faq.html"
+                className="w-full h-9 px-3 rounded-full text-[13px] font-medium text-[var(--text)] flex items-center gap-3 hover:bg-[var(--sidebar-hover)] transition-colors duration-100 no-underline"
+              >
+                <HelpCircle className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">FAQ</span>
+              </a>
+              <a
+                href="/about.html"
+                className="w-full h-9 px-3 rounded-full text-[13px] font-medium text-[var(--text)] flex items-center gap-3 hover:bg-[var(--sidebar-hover)] transition-colors duration-100 no-underline"
+              >
+                <Info className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">About &amp; Contact</span>
+              </a>
+              <a
+                href="/privacy.html"
+                className="w-full h-9 px-3 rounded-full text-[13px] font-medium text-[var(--text)] flex items-center gap-3 hover:bg-[var(--sidebar-hover)] transition-colors duration-100 no-underline"
+              >
+                <ShieldCheck className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">Privacy Policy</span>
+              </a>
+            </nav>
           </div>
 
           {/* Bottom Utilities */}

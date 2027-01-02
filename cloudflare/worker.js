@@ -272,6 +272,8 @@ const CODE_HINT_RE =
   /(```|function\s+|const\s+|let\s+|var\s+|import\s+|class\s+|def\s+|SELECT\s+|<\w+>|debug|bug|error|stack trace|compile|typescript|javascript|python|react|node\.?js|html|css|sql|java\b|c\+\+|php|regex|api\b|code\b|script\b|algorithm)/i;
 
 const SINHALA_UNICODE_RE = /[\u0D80-\u0DFF]/;
+const SINGLISH_HINT_RE =
+  /\b(kohomada|kohomadha|ayubowan|oyata|oyage|mage|api|mokakda|monawada|kanna|yanawa|kiyanna|balanna|ganna|denna|hoda|hondai|hari|neda|machan|sinhalen|sinhala|lankawe|lankawa|gedara|puluwan|ba|epa|karanna|hadanna|yanna|enna|inna|wada|awulak|sthuthi|bohoma)\b/i;
 
 const LIVE_WEB_HINT_RE =
   /\b(today|today's|todays|tday|tody|yesterday|tomorrow|tonight|now|right now|currently|current|latest|latst|recent|recently|news|niws|newz|headline|headlines|hedlines|story|stories|breaking|trending|update|updates|happen|happening|happened|price|prices|cost|rate|rates|exchange|exchng|currency|currncy|usd|lkr|eur|gbp|inr|aud|dollar|doller|rupee|gold|bitcoin|bitcion|crypto|cryto|btc|ethereum|eth|solana|stock|stocks|share|shares|weather|wether|wheather|forecast|forcast|temperature|temprature|temp|rain|storm|cyclone|flood|lightning|thunder|humidity|wind|warning|warnings|alert|alerts|advisory|sos|emergency|disaster|ambulance|police|time now|what time|local time|score|scores|match|matches|cricket|criket|football|world cup|ipl|olympics|election|president|presdent|prime minister|minister|ceo|owner|released|release date|launch|launched|new version|version|who is|who won|what happened|when is|when did|where is|population|popultion|capital of|gdp|salary|2024|2025|2026|2027|2028|sri lanka|srilanka|colombo|colmbo|kandy|galle|jaffna|negombo|matara)\b|(අද|හෙට|ඊයේ|දැන්|නවතම|අලුත්|පුවත්|ප්‍රවෘත්ති|මිල|ගාණ|කාලගුණ|කාලගුණය|වැස්ස|කුණාටු|ගංවතුර|අනතුරු|හදිසි|ආපදා|සුළං|වෙලාව|වේලාව|ජනාධිපති|අගමැති|ඇමති|ක්‍රිකට්|ලකුණු|අනුපාත|ඩොලර්|රුපියල්|බිට්කොයින්|රන්|ශ්‍රී ලංකා|ලංකාවේ|කොළඹ|කවුද)/i;
@@ -294,7 +296,7 @@ const SRI_LANKA_HINT_RE =
 function classifyPrompt(prompt) {
   const clean = normalizeSearchQuery(prompt);
   const isGreeting = GREETING_ONLY_RE.test(clean);
-  const isSinhala = SINHALA_UNICODE_RE.test(clean);
+  const isSinhala = SINHALA_UNICODE_RE.test(clean) || SINGLISH_HINT_RE.test(clean);
   const isCode = CODE_HINT_RE.test(clean);
   const needsWeb = !isGreeting && !isCode && clean.length >= 5 && LIVE_WEB_HINT_RE.test(clean);
   return { isGreeting, isSinhala, isCode, needsWeb, normalizedPrompt: clean };
@@ -311,9 +313,9 @@ function buildSmartChain({ requestedModel, hasImage, intent }) {
     const all = ['groq', 'nvidia', 'openrouter', 'gemini', 'mistral', 'cf'];
     return [requestedModel, ...all.filter((p) => p !== requestedModel)];
   }
-  // Unified smart routing: fastest & strongest engine per task type
+  // Unified smart routing: Gemini leads for natural Sri Lankan Sinhala & Singlish accuracy
+  if (intent.isSinhala) return ['gemini', 'openrouter', 'nvidia', 'groq', 'cf', 'mistral'];
   if (intent.isCode) return ['groq', 'nvidia', 'openrouter', 'cf', 'mistral', 'gemini'];
-  if (intent.isSinhala) return ['groq', 'nvidia', 'openrouter', 'cf', 'gemini', 'mistral'];
   return ['groq', 'nvidia', 'openrouter', 'cf', 'mistral', 'gemini'];
 }
 
@@ -1274,6 +1276,10 @@ function buildSystemPrompt(
 
   const sections = [`${BASE_SYSTEM_PROMPT}\n${timeLines.join(' ')}`];
 
+  sections.push(
+    'SINHALA FLUENCY: When the user writes or speaks Sinhala or Singlish, reply in accurate, natural Sri Lankan Sinhala Unicode with correct spelling, pillam, hal kireema, and natural sentence structure (never stiff literal translation, broken conjuncts, or unrelated scripts). Use warm everyday spoken Sinhala for casual chats and voice calls (e.g., කොහොමද, පුළුවන්, හරි, ඔයාට). Only keep technical terms or brand names in English when Sri Lankans naturally use them.'
+  );
+
   if (!isDeepConversation) {
     sections.push('SUGGESTION PACING: This is an early turn — skip <!--SUGGESTIONS:...--> completely unless the user asked a rich study, math, coding, or deep-dive question where 1–2 optional follow-ups genuinely help.');
   }
@@ -1507,7 +1513,7 @@ async function callOpenAiCompatible({
 async function callGroq(env, opts) {
   const models = env.GROQ_MODEL?.trim()
     ? [env.GROQ_MODEL.trim()]
-    : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'];
+    : ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
   return callOpenAiCompatible({
     name: 'Groq',
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
@@ -1607,6 +1613,7 @@ async function transcribeWithGemini(env, audioBase64, audioMimeType, language = 
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey,
+          'User-Agent': 'aistudio-build',
         },
         body: JSON.stringify({
           model: 'gemini-3.5-transcribe',
@@ -1621,12 +1628,24 @@ async function transcribeWithGemini(env, audioBase64, audioMimeType, language = 
     );
     if (!res.ok) return '';
     const data = await res.json();
-    const text = typeof data?.output_text === 'string' ? data.output_text.trim() : '';
+    let text = typeof data?.output_text === 'string' ? data.output_text.trim() : '';
+    if (!text && Array.isArray(data?.steps)) {
+      for (const step of data.steps) {
+        if (step?.type !== 'model_output' || !Array.isArray(step.content)) continue;
+        for (const block of step.content) {
+          if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
+            text = `${text} ${block.text.trim()}`.trim();
+          }
+        }
+      }
+    }
     return text.replace(/^["'`]+|["'`]+$/g, '').trim();
   } catch {
     return '';
   }
 }
+
+const blockedElevenLabsVoices = new Set();
 
 async function synthesizeWithElevenLabs(env, text, voiceStyle = 'female', diag = null) {
   if (!isSecretSet(env.ELEVENLABS_API_KEY)) return null;
@@ -1636,7 +1655,10 @@ async function synthesizeWithElevenLabs(env, text, voiceStyle = 'female', diag =
     ? env?.ELEVENLABS_MALE_VOICE_ID?.trim()
     : env?.ELEVENLABS_FEMALE_VOICE_ID?.trim();
   const primaryVoice = scopedId || env?.ELEVENLABS_VOICE_ID?.trim() || defaultVoice;
-  const candidates = primaryVoice === defaultVoice ? [defaultVoice] : [primaryVoice, defaultVoice];
+  const candidates =
+    primaryVoice === defaultVoice || blockedElevenLabsVoices.has(primaryVoice)
+      ? [defaultVoice]
+      : [primaryVoice, defaultVoice];
 
   for (let i = 0; i < candidates.length; i++) {
     const voiceId = candidates[i];
@@ -1665,10 +1687,12 @@ async function synthesizeWithElevenLabs(env, text, voiceStyle = 'female', diag =
         return { body: res.body, contentType: 'audio/mpeg', engine: 'elevenlabs' };
       }
       if (diag) diag.push(`el:${res.status}`);
-      // Don't retry on invalid API key or quota exhaustion
       if (res.status === 401 || res.status === 429) return null;
-      // Retry with premade voice only on 400/402/404 (e.g. free plan blocking library voice or retired ID)
-      if (res.status !== 400 && res.status !== 402 && res.status !== 404) return null;
+      if (res.status === 402 || res.status === 404) {
+        if (voiceId !== defaultVoice) blockedElevenLabsVoices.add(voiceId);
+      } else if (res.status !== 400) {
+        return null;
+      }
     } catch {
       if (diag) diag.push('el:err');
       return null;
@@ -1730,68 +1754,114 @@ async function synthesizeWithGroqOrpheus(env, text, voiceStyle = 'female') {
   }
 }
 
+function extractAudioFromGeminiInteractions(data) {
+  if (data?.output_audio?.data) {
+    return {
+      data: data.output_audio.data,
+      mimeType: data.output_audio.mime_type || 'audio/wav',
+    };
+  }
+  if (Array.isArray(data?.steps)) {
+    for (const step of data.steps) {
+      if (step?.type !== 'model_output' || !Array.isArray(step.content)) continue;
+      for (const block of step.content) {
+        if (block?.type === 'audio' && block.data) {
+          return {
+            data: block.data,
+            mimeType: block.mime_type || 'audio/wav',
+          };
+        }
+      }
+    }
+  }
+  if (Array.isArray(data?.outputs)) {
+    for (const out of data.outputs) {
+      if (out?.type === 'audio' && out.data) {
+        return {
+          data: out.data,
+          mimeType: out.mime_type || 'audio/wav',
+        };
+      }
+    }
+  }
+  return null;
+}
+
 async function synthesizeWithGeminiTts(env, text, lang = 'en-US', voiceStyle = 'female', diag = null) {
   const apiKey = env?.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
   const isMale = voiceStyle === 'male' || voiceStyle === 'clear';
   const voice = isMale ? 'Puck' : 'Kore';
-  try {
-    const res = await fetchWithTimeout(
-      'https://generativelanguage.googleapis.com/v1beta/interactions',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          model: 'gemini-3.8-flash-lite-tts',
-          input: [
+  const isSi = lang === 'si-LK';
+  const attempts = [
+    {
+      model: 'gemini-3.8-flash-lite-tts',
+      input: [
+        {
+          type: 'text',
+          text: text.slice(0, 900),
+          annotations: [
             {
-              type: 'text',
-              text: text.slice(0, 900),
-              annotations: [
-                {
-                  type: 'speech_metadata',
-                  style: 'Warm, natural, friendly conversational tone',
-                },
-              ],
+              type: 'speech_metadata',
+              style: isSi
+                ? 'Natural everyday Sri Lankan Sinhala speaker, warm and clear'
+                : 'Warm, natural, friendly conversational tone',
             },
           ],
-          response_format: { type: 'audio' },
-          generation_config: {
-            speech_config: [
-              {
-                language: lang === 'si-LK' ? 'si-LK' : 'en-US',
-                voice,
-              },
-            ],
-          },
-          store: false,
-        }),
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [{ language: isSi ? 'si-LK' : 'en-US', voice }],
       },
-      9500
-    );
-    if (!res.ok) {
-      if (diag) diag.push(`gem:${res.status}`);
-      return null;
-    }
-    const data = await res.json();
-    const audioObj =
-      data?.output_audio ||
-      (Array.isArray(data?.outputs) ? data.outputs.find((o) => o?.type === 'audio' && o?.data) : null);
-    const audioData = audioObj?.data;
-    const mimeType = audioObj?.mime_type || 'audio/wav';
-    if (!audioData || typeof audioData !== 'string') {
+      store: false,
+    },
+    {
+      model: 'gemini-3.8-flash-lite-tts',
+      input: text.slice(0, 900),
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [{ voice }],
+      },
+      store: false,
+    },
+  ];
+
+  for (const payload of attempts) {
+    try {
+      const res = await fetchWithTimeout(
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+            'User-Agent': 'aistudio-build',
+          },
+          body: JSON.stringify(payload),
+        },
+        9500
+      );
+      if (!res.ok) {
+        if (diag) diag.push(`gem:${res.status}`);
+        if (res.status === 401 || res.status === 403 || res.status === 429) return null;
+        continue;
+      }
+      const data = await res.json();
+      const audioObj = extractAudioFromGeminiInteractions(data);
+      if (audioObj?.data) {
+        return {
+          body: base64ToUint8Array(audioObj.data),
+          contentType: audioObj.mimeType,
+          engine: 'gemini-tts',
+        };
+      }
       if (diag) diag.push('gem:empty');
-      return null;
+    } catch {
+      if (diag) diag.push('gem:err');
     }
-    const bytes = base64ToUint8Array(audioData);
-    return { body: bytes, contentType: mimeType, engine: 'gemini-tts' };
-  } catch {
-    if (diag) diag.push('gem:err');
-    return null;
   }
+  return null;
 }
 
 async function synthesizeWithCloudflareTts(env, text, isEnglish = true, voiceStyle = 'female') {
@@ -1895,7 +1965,7 @@ async function callGemini(
 
   const modelCandidates = env.GEMINI_MODEL?.trim()
     ? [env.GEMINI_MODEL.trim()]
-    : ['gemini-flash-latest', 'gemini-2.5-flash-lite'];
+    : ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
 
   const contents = messages.map((m, idx) => {
     const parts = [{ text: m.content }];
@@ -2075,10 +2145,14 @@ async function callCloudflareAi(
     };
   }
 
+  const cfText = typeof aiResult?.response === 'string' ? aiResult.response.trim() : '';
+  if (!cfText) {
+    throw new Error('empty');
+  }
   return {
     type: 'json',
     model: 'Akuru AI',
-    text: typeof aiResult?.response === 'string' ? aiResult.response : '',
+    text: cfText,
   };
 }
 
@@ -2318,18 +2392,18 @@ async function generateImageWithCloudflareAi(
     const maskBytes = Array.from(base64ToUint8Array(maskImage.base64));
     const inpaintAttempts = [
       {
-        prompt: styledPrompt,
+        prompt: `${styledPrompt}, seamless wide natural scenery continuation, sharp focus, matching lighting`,
         image: imgBytes,
         mask: maskBytes,
-        strength: 0.85,
-        num_steps: isHigh ? 20 : 14,
+        strength: 0.98,
+        num_steps: isHigh ? 20 : 16,
       },
       {
-        prompt: styledPrompt,
+        prompt: `${styledPrompt}, seamless wide natural scenery continuation, sharp focus, matching lighting`,
         image_b64: sourceImage.base64,
         mask_b64: maskImage.base64,
-        strength: 0.85,
-        num_steps: isHigh ? 20 : 14,
+        strength: 0.98,
+        num_steps: isHigh ? 20 : 16,
       },
     ];
     for (const payload of inpaintAttempts) {
@@ -2432,7 +2506,7 @@ async function generateImageWithCloudflareAi(
 
 async function generateImageWithGemini(
   env,
-  { prompt, aspectRatio, quality, sourceImage, maskImage, mode }
+  { prompt, aspectRatio, quality, sourceImage, outpaintCanvas, maskImage, mode }
 ) {
   const apiKey = env?.GEMINI_API_KEY?.trim();
   const hasCfAi = Boolean(env?.AI && typeof env.AI.run === 'function');
@@ -2448,7 +2522,7 @@ async function generateImageWithGemini(
   if (apiKey) {
     const promptPrefix = hasSource
       ? mode === 'resize'
-        ? `Keep this exact image, subject, colors, text, and visual details faithful. Seamlessly extend or reframe it to fill the ${ratio} aspect ratio: `
+        ? `Outpaint and originally reimagine the newly extended areas so this image naturally fills the entire ${ratio} frame. Keep the original subject, faces, text, perspective, and lighting faithful, while seamlessly generating brand-new sharp matching scenery, environment, textures, and background details extending outward. NEVER add blurred backgrounds, mirrored edges, duplicated image copies, letterboxing, borders, or solid-color bars. Scene description: `
         : mode === 'edit'
           ? 'Keep the main image faithful and apply only the requested edits: '
           : 'Re-imagine a fresh refined variation based on this reference image: '
@@ -2456,65 +2530,13 @@ async function generateImageWithGemini(
         ? 'Create a highly detailed, crisp, studio-quality image: '
         : 'Create a clean, well-composed image: ';
 
-    // 1) When a reference image is provided, try Gemini generateContent multimodal editing FIRST
-    if (hasSource) {
-      const editModels = [
-        'gemini-2.5-flash-image',
-        'gemini-2.0-flash-exp-image-generation',
-      ];
-      for (const model of editModels) {
-        try {
-          const res = await fetchWithTimeout(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey,
-              },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    role: 'user',
-                    parts: [
-                      {
-                        inlineData: {
-                          mimeType: sourceImage.mimeType,
-                          data: sourceImage.base64,
-                        },
-                      },
-                      { text: `${promptPrefix}${prompt}` },
-                    ],
-                  },
-                ],
-                generationConfig: {
-                  responseModalities: ['IMAGE', 'TEXT'],
-                  imageConfig: { aspectRatio: ratio },
-                },
-              }),
-            },
-            25000
-          );
-          if (res.ok) {
-            const json = await res.json();
-            const img = extractImageFromGenerateContent(json);
-            if (img?.data) return img;
-          } else if (res.status === 429) {
-            sawRateLimit = true;
-          }
-        } catch {
-          // Try next model fallback
-        }
-      }
-    }
-
     const interactionModels = env?.GEMINI_IMAGE_MODEL?.trim()
       ? [env.GEMINI_IMAGE_MODEL.trim()]
       : isHigh
         ? ['gemini-nano-banana-3', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image']
         : ['gemini-3.1-flash-lite-image', 'gemini-nano-banana-3'];
 
-    // 2) Try Gemini Interactions REST endpoint (never abort early on 429)
+    // 1) Primary: Gemini Interactions REST endpoint (native aspect_ratio outpainting with clean source image!)
     for (const model of interactionModels) {
       try {
         const responseFormat = {
@@ -2542,6 +2564,7 @@ async function generateImageWithGemini(
             headers: {
               'Content-Type': 'application/json',
               'x-goog-api-key': apiKey,
+              'User-Agent': 'aistudio-build',
             },
             body: JSON.stringify({
               model,
@@ -2550,7 +2573,7 @@ async function generateImageWithGemini(
               store: false,
             }),
           },
-          22000
+          25000
         );
         if (res.ok) {
           const json = await res.json();
@@ -2564,56 +2587,60 @@ async function generateImageWithGemini(
       }
     }
 
-    // 3) Fallback: Gemini generateContent text-to-image (only when no source image is required)
-    if (!hasSource) {
-      const contentModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
-      for (const model of contentModels) {
-        try {
-          const res = await fetchWithTimeout(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey,
-              },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    role: 'user',
-                    parts: [{ text: `${promptPrefix}${prompt}` }],
-                  },
-                ],
-                generationConfig: {
-                  responseModalities: ['IMAGE', 'TEXT'],
-                  imageConfig: { aspectRatio: ratio },
+    // 2) Secondary fallback: Gemini generateContent multimodal editing/generation
+    const contentModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+    for (const model of contentModels) {
+      try {
+        const parts = hasSource
+          ? [
+              {
+                inlineData: {
+                  mimeType: sourceImage.mimeType,
+                  data: sourceImage.base64,
                 },
-              }),
+              },
+              { text: `${promptPrefix}${prompt}` },
+            ]
+          : [{ text: `${promptPrefix}${prompt}` }];
+        const res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
             },
-            22000
-          );
-          if (res.ok) {
-            const json = await res.json();
-            const img = extractImageFromGenerateContent(json);
-            if (img?.data) return img;
-          } else if (res.status === 429) {
-            sawRateLimit = true;
-          }
-        } catch {
-          // Try next fallback
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts }],
+              generationConfig: {
+                responseModalities: ['IMAGE', 'TEXT'],
+                imageConfig: { aspectRatio: ratio },
+              },
+            }),
+          },
+          25000
+        );
+        if (res.ok) {
+          const json = await res.json();
+          const img = extractImageFromGenerateContent(json);
+          if (img?.data) return img;
+        } else if (res.status === 429) {
+          sawRateLimit = true;
         }
+      } catch {
+        // Try next model fallback
       }
     }
   }
 
-  // 4) Free Cloudflare Workers AI fallback (inpainting/img2img when sourceImage present; FLUX/SDXL otherwise)
+  // 3) Free Cloudflare Workers AI fallback (clean neutral outpaintCanvas + mask for resize)
   let cfError = '';
   if (hasCfAi) {
     const cfResult = await generateImageWithCloudflareAi(env, {
       prompt,
       aspectRatio: ratio,
       quality,
-      sourceImage,
+      sourceImage: mode === 'resize' && outpaintCanvas?.base64 ? outpaintCanvas : sourceImage,
       maskImage,
       mode,
     });
@@ -2753,6 +2780,7 @@ export default {
           ? body.mode
           : 'generate';
       const sourceImage = parseImageDataUrl(body?.sourceImageDataUrl);
+      const outpaintCanvas = parseImageDataUrl(body?.outpaintCanvasDataUrl);
       const maskImage = parseImageDataUrl(body?.maskDataUrl);
       const limit = getImageDailyLimit(env);
       const day = getUtcDayKey();
@@ -2781,6 +2809,7 @@ export default {
           aspectRatio,
           quality,
           sourceImage,
+          outpaintCanvas,
           maskImage,
           mode,
         });
@@ -3138,12 +3167,14 @@ export default {
     }
 
     const wantStream = !isVoiceMode && body?.stream !== false && !imageBase64;
-    const maxTokens = isVoiceMode ? 220 : intent.isCode ? 2048 : 1280;
+    const maxTokens = isVoiceMode ? 900 : intent.isCode ? 2048 : 1280;
     const voiceSystemPrompt = isVoiceMode
-      ? `${systemPrompt}\n\nVOICE CALL MODE: You are speaking live out loud with the user. Reply warmly and naturally like a real human friend in 1 to 2 short spoken sentences. Never output Markdown, headings, bullet lists, code blocks, links, emojis, or hidden <!--SUGGESTIONS:...--> tags.`
+      ? `${systemPrompt}\n\nVOICE CALL MODE: You are speaking live out loud with the user. Reply warmly and naturally like a real human friend in 1 to 2 short complete spoken sentences. Never output Markdown, headings, bullet lists, code blocks, links, emojis, or hidden <!--SUGGESTIONS:...--> tags.`
       : systemPrompt;
     const chain = isVoiceMode
-      ? ['groq', 'gemini', 'cf', 'nvidia', 'openrouter']
+      ? intent.isSinhala
+        ? ['gemini', 'openrouter', 'nvidia', 'groq', 'cf']
+        : ['groq', 'gemini', 'nvidia', 'openrouter', 'cf']
       : buildSmartChain({ requestedModel, hasImage: Boolean(imageBase64), intent });
     const cfModel = pickCfModel(requestedModel, intent);
 
