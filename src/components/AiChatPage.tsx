@@ -64,6 +64,7 @@ import {
   saveAiThreads,
   sendAiFeedback,
   streamAiReply,
+  transcribeAudioClip,
 } from '../utils/aiChatClient';
 import {
   AiImageLimitError,
@@ -657,6 +658,9 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
   const [isListening, setIsListening] = useState(false);
+  const [isRecordingFallback, setIsRecordingFallback] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
   const [speechLang, setSpeechLang] = useState<'en-US' | 'si-LK'>('en-US');
   const [interimSpeech, setInterimSpeech] = useState('');
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
@@ -677,6 +681,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const [isAuthSigningIn, setIsAuthSigningIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [sidebarAccountMenuOpen, setSidebarAccountMenuOpen] = useState(false);
   const [driveFileMeta, setDriveFileMeta] = useState<DriveFileMeta | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
   const [driveConfirm, setDriveConfirm] = useState<'save' | 'delete' | null>(null);
@@ -689,6 +694,8 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const attachMenuRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const sidebarAccountMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileSidebarAccountMenuRef = useRef<HTMLDivElement | null>(null);
   const imageMenuRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const clearTimerRef = useRef<number | null>(null);
@@ -698,6 +705,12 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     null
   );
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const interimRef = useRef('');
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordCancelRef = useRef(false);
   const threadsRef = useRef(threads);
   threadsRef.current = threads;
   const memoryRef = useRef(memory);
@@ -717,29 +730,36 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   }, [imagePrefs]);
 
   useEffect(() => {
-    const unsubscribe = initAuth(
-      (signedInUser) => {
-        setAuthUser(signedInUser);
+    const unsubscribe = initAuth((signedInUser) => {
+      setAuthUser(signedInUser);
+      if (signedInUser) {
         setAuthNotice(null);
-      },
-      () => {
-        setAuthUser(null);
+      } else {
         setDriveFileMeta(null);
+        setSidebarAccountMenuOpen(false);
+        setAccountMenuOpen(false);
       }
-    );
+    });
     return unsubscribe;
   }, []);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
+    if (!accountMenuOpen && !sidebarAccountMenuOpen) return;
     const onDown = (e: PointerEvent) => {
-      if (!accountMenuRef.current?.contains(e.target as Node)) {
+      if (accountMenuOpen && !accountMenuRef.current?.contains(e.target as Node)) {
         setAccountMenuOpen(false);
+      }
+      if (
+        sidebarAccountMenuOpen &&
+        !sidebarAccountMenuRef.current?.contains(e.target as Node) &&
+        !mobileSidebarAccountMenuRef.current?.contains(e.target as Node)
+      ) {
+        setSidebarAccountMenuOpen(false);
       }
     };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, sidebarAccountMenuOpen]);
 
   useEffect(() => {
     if (!imageMode || imagePrefs.minimized) return;
@@ -790,6 +810,8 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     return () => {
       abortRef.current?.abort();
       recognitionRef.current?.abort();
+      if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -903,34 +925,212 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     setIsGenerating(false);
   }, [flushPendingToken]);
 
-  const stopListening = useCallback(() => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
+  const stopMediaStream = useCallback(() => {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
     }
-    recognitionRef.current = null;
-    setIsListening(false);
-    setInterimSpeech('');
+    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+    mediaStreamRef.current = null;
+    mediaRecorderRef.current = null;
+    setRecordSeconds(0);
+    setIsRecordingFallback(false);
   }, []);
 
+  const stopListening = useCallback(
+    (commitInterim = true) => {
+      if (commitInterim && interimRef.current.trim()) {
+        const leftover = interimRef.current.trim();
+        setInput((prev) => {
+          const sep = prev && !prev.endsWith(' ') ? ' ' : '';
+          return `${prev}${sep}${leftover}`.slice(0, AI_MAX_MESSAGE_CHARS);
+        });
+      }
+      interimRef.current = '';
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+      setIsListening(false);
+      setInterimSpeech('');
+    },
+    []
+  );
+
+  const cancelVoiceRecording = useCallback(() => {
+    recordCancelRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopMediaStream();
+      }
+    } else {
+      stopListening(false);
+      stopMediaStream();
+    }
+  }, [stopListening, stopMediaStream]);
+
+  const startMediaRecorderFallback = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      onNotify('Microphone is not supported in this browser');
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      onNotify('Audio recording is not supported in this browser');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ];
+      const mimeType = preferredTypes.find((t) => {
+        try {
+          return MediaRecorder.isTypeSupported(t);
+        } catch {
+          return false;
+        }
+      });
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recordCancelRef.current = false;
+      recordChunksRef.current = [];
+      mediaStreamRef.current = stream;
+      mediaRecorderRef.current = recorder;
+      setRecordSeconds(0);
+      setIsRecordingFallback(true);
+
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = () => {
+        const shouldCancel = recordCancelRef.current;
+        const actualMime = recorder.mimeType || mimeType || 'audio/webm';
+        const chunks = recordChunksRef.current;
+        recordChunksRef.current = [];
+        stopMediaStream();
+        if (shouldCancel || chunks.length === 0) return;
+
+        const blob = new Blob(chunks, { type: actualMime });
+        if (blob.size < 400) {
+          onNotify('No audio captured — try speaking closer to the mic');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          const commaIdx = dataUrl.indexOf(',');
+          const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+          if (!b64) return;
+
+          setIsTranscribing(true);
+          try {
+            const langCode = speechLang === 'si-LK' ? 'si' : 'en';
+            const res = await transcribeAudioClip(b64, actualMime, langCode);
+            if (res.text) {
+              setInput((prev) => {
+                const sep = prev && !prev.endsWith(' ') ? ' ' : '';
+                return `${prev}${sep}${res.text}`.slice(0, AI_MAX_MESSAGE_CHARS);
+              });
+              textareaRef.current?.focus();
+            } else if (res.unavailable) {
+              const ext = actualMime.includes('mp4')
+                ? 'm4a'
+                : actualMime.includes('ogg')
+                  ? 'ogg'
+                  : 'webm';
+              setAttachments((prev) => [
+                ...prev.filter((a) => a.kind !== 'audio'),
+                {
+                  id: `voice-${Date.now()}`,
+                  kind: 'audio',
+                  name: `Voice message.${ext}`,
+                  mimeType: actualMime,
+                  size: blob.size,
+                  audioBase64: b64,
+                },
+              ]);
+              onNotify('Voice clip attached — press Send');
+            } else {
+              onNotify('Could not understand audio — please try again');
+            }
+          } finally {
+            setIsTranscribing(false);
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      recorder.start(250);
+    } catch (err) {
+      stopMediaStream();
+      const name =
+        err && typeof err === 'object' && 'name' in err ? String((err as { name: string }).name) : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        onNotify('Microphone permission blocked — allow mic access in browser settings');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        onNotify('No microphone found on this device');
+      } else {
+        onNotify('Could not start microphone — check device permissions');
+      }
+    }
+  }, [onNotify, speechLang, stopMediaStream]);
+
   const toggleVoiceInput = useCallback(() => {
+    if (isTranscribing) return;
+
+    if (isRecordingFallback) {
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        } else {
+          stopMediaStream();
+        }
+      } catch {
+        stopMediaStream();
+      }
+      return;
+    }
+
     if (isListening) {
-      stopListening();
+      stopListening(true);
+      return;
+    }
+
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      onNotify('Microphone requires a secure HTTPS connection');
       return;
     }
 
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      onNotify('Voice input isn’t supported in this browser (try Chrome or Edge)');
+      void startMediaRecorderFallback();
       return;
     }
+
+    const isMobileDevice =
+      typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
     try {
       const rec = new Ctor();
       rec.lang = speechLang;
-      rec.continuous = true;
+      rec.continuous = !isMobileDevice;
       rec.interimResults = true;
+      interimRef.current = '';
 
       rec.onresult = (event) => {
         let finalText = '';
@@ -946,19 +1146,42 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
             return `${prev}${sep}${finalText.trim()}`.slice(0, AI_MAX_MESSAGE_CHARS);
           });
         }
+        interimRef.current = interim.trim();
         setInterimSpeech(interim.trim());
       };
 
       rec.onerror = (e) => {
-        if (e.error === 'not-allowed') {
+        const code = e.error || '';
+        if (code === 'not-allowed') {
+          stopListening(false);
           onNotify('Microphone permission blocked — allow mic access in your browser');
-        } else if (e.error !== 'aborted' && e.error !== 'no-speech') {
+          return;
+        }
+        if (code === 'audio-capture') {
+          stopListening(false);
+          onNotify('No microphone found on this device');
+          return;
+        }
+        if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
+          stopListening(true);
+          void startMediaRecorderFallback();
+          return;
+        }
+        stopListening(true);
+        if (code !== 'aborted' && code !== 'no-speech') {
           onNotify('Voice input stopped — please try again');
         }
-        stopListening();
       };
 
       rec.onend = () => {
+        if (interimRef.current.trim()) {
+          const leftover = interimRef.current.trim();
+          setInput((prev) => {
+            const sep = prev && !prev.endsWith(' ') ? ' ' : '';
+            return `${prev}${sep}${leftover}`.slice(0, AI_MAX_MESSAGE_CHARS);
+          });
+        }
+        interimRef.current = '';
         recognitionRef.current = null;
         setIsListening(false);
         setInterimSpeech('');
@@ -968,10 +1191,19 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
       setIsListening(true);
       rec.start();
     } catch {
-      onNotify('Could not start microphone');
-      stopListening();
+      stopListening(false);
+      void startMediaRecorderFallback();
     }
-  }, [isListening, onNotify, speechLang, stopListening]);
+  }, [
+    isListening,
+    isRecordingFallback,
+    isTranscribing,
+    onNotify,
+    speechLang,
+    startMediaRecorderFallback,
+    stopListening,
+    stopMediaStream,
+  ]);
 
   const handleToggleSpeechLang = useCallback(() => {
     const next = speechLang === 'en-US' ? 'si-LK' : 'en-US';
@@ -1103,12 +1335,26 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
 
   const handleDriveSessionExpired = useCallback(() => {
     clearCachedAccessToken();
-    setAuthUser(null);
-    setDriveFileMeta(null);
     setDriveConfirm(null);
-    setAuthNotice('Your Google session expired. Please sign in again.');
-    onNotify('Google session expired — please sign in again');
+    setAuthNotice('Reconnect Google Drive to save or load preferences.');
+    onNotify('Reconnect Google Drive to continue');
   }, [onNotify]);
+
+  const ensureDriveToken = useCallback(async (): Promise<string | null> => {
+    const existing = getAccessToken();
+    if (existing) return existing;
+    try {
+      const { user, accessToken } = await googleSignIn({ loginHint: authUser?.email });
+      setAuthUser(user);
+      setAuthNotice(null);
+      return accessToken;
+    } catch (err) {
+      const msg = describeGoogleAuthError(err);
+      setAuthNotice(msg);
+      onNotify(msg);
+      return null;
+    }
+  }, [authUser?.email, onNotify]);
 
   const handleGoogleSignIn = useCallback(async () => {
     if (isAuthSigningIn) return;
@@ -1144,6 +1390,8 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
       setAuthUser(null);
       setDriveFileMeta(null);
       setDriveConfirm(null);
+      setAccountMenuOpen(false);
+      setSidebarAccountMenuOpen(false);
       onNotify('Signed out');
     } catch {
       onNotify('Could not sign out right now');
@@ -1151,11 +1399,8 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
   }, [onNotify]);
 
   const handleLoadDrivePreferences = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      handleDriveSessionExpired();
-      return;
-    }
+    const token = await ensureDriveToken();
+    if (!token) return;
     setDriveBusy(true);
     try {
       const loaded = await loadPreferencesFromDrive(token);
@@ -1178,14 +1423,11 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     } finally {
       setDriveBusy(false);
     }
-  }, [handleDriveSessionExpired, onNotify]);
+  }, [ensureDriveToken, handleDriveSessionExpired, onNotify]);
 
   const handleConfirmSaveDrivePreferences = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      handleDriveSessionExpired();
-      return;
-    }
+    const token = await ensureDriveToken();
+    if (!token) return;
     setDriveBusy(true);
     try {
       const saved = await savePreferencesToDrive(
@@ -1209,13 +1451,12 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     } finally {
       setDriveBusy(false);
     }
-  }, [driveFileMeta?.id, handleDriveSessionExpired, imagePrefs, onNotify, speechLang]);
+  }, [driveFileMeta?.id, ensureDriveToken, handleDriveSessionExpired, imagePrefs, onNotify, speechLang]);
 
   const handleConfirmDeleteDrivePreferences = useCallback(async () => {
-    const token = getAccessToken();
+    const token = await ensureDriveToken();
     if (!token || !driveFileMeta?.id) {
       setDriveConfirm(null);
-      if (!token) handleDriveSessionExpired();
       return;
     }
     setDriveBusy(true);
@@ -1233,7 +1474,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
     } finally {
       setDriveBusy(false);
     }
-  }, [driveFileMeta?.id, handleDriveSessionExpired, onNotify]);
+  }, [driveFileMeta?.id, ensureDriveToken, handleDriveSessionExpired, onNotify]);
 
   const sendPrompt = useCallback(
     async (
@@ -1880,62 +2121,174 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
         )}
       </div>
 
-      {/* Clean Sidebar Footer */}
-      <div className="border-t border-[var(--border)]/70 p-3 flex flex-col gap-2 shrink-0">
-        {!authUser && (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 flex flex-col gap-2">
-            <div className="text-[12.5px] font-semibold text-[var(--text)] leading-snug">
-              Save your preferences
+      {/* Clean Sidebar Footer matching reference screenshots */}
+      <div className="shrink-0 flex flex-col">
+        <div className="px-3 pb-2.5 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-[11.5px] text-[var(--text-muted)] px-1 gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onBackToConverter();
+                }}
+                className="inline-flex items-center gap-1 hover:text-[var(--text)] cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>Converter</span>
+              </button>
+              <span aria-hidden="true">·</span>
+              <a
+                href="/ai-privacy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[var(--text)] transition-colors whitespace-nowrap"
+              >
+                AI Privacy
+              </a>
             </div>
-            <div className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
-              Sign in with Google to save preferences in your own Google Drive.
-            </div>
-            <GoogleSignInButton
-              onClick={() => void handleGoogleSignIn()}
-              disabled={isAuthSigningIn}
-              label={isAuthSigningIn ? 'Signing in…' : 'Sign in with Google'}
-              className="w-full"
-            />
-            {authNotice && (
-              <div className="text-[11px] text-[var(--coral)] leading-snug">{authNotice}</div>
-            )}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            setDrawerOpen(false);
-            onBackToConverter();
-          }}
-          className="w-full h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--sidebar-hover)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Converter</span>
-        </button>
-        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] px-1.5 gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="truncate">{threads.length} local</span>
-            <span aria-hidden="true">·</span>
-            <a
-              href="/ai-privacy.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--text)] transition-colors whitespace-nowrap"
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className={`text-[11px] font-medium px-2 py-0.5 rounded-md cursor-pointer transition-colors shrink-0 ${
+                confirmClear
+                  ? 'bg-[var(--coral)] text-[var(--coral-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--coral)] hover:bg-[var(--sidebar-hover)]'
+              }`}
             >
-              AI Privacy
-            </a>
+              {confirmClear ? 'Confirm?' : 'Clear all'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleClearAll}
-            className={`text-[11px] font-medium px-2 py-0.5 rounded-md cursor-pointer transition-colors shrink-0 ${
-              confirmClear
-                ? 'bg-[var(--coral)] text-[var(--coral-text)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--coral)] hover:bg-[var(--sidebar-hover)]'
-            }`}
-          >
-            {confirmClear ? 'Confirm?' : 'Clear all'}
-          </button>
+        </div>
+
+        <div className="border-t border-[var(--border)]/60 p-3.5">
+          {!authUser ? (
+            <div className="flex flex-col gap-2.5">
+              <div className="text-[14px] font-semibold text-[var(--text)] leading-snug tracking-tight">
+                Get responses tailored to you
+              </div>
+              <p className="text-[12px] text-[var(--text-muted)] leading-relaxed m-0">
+                Log in to sync your preferences in your Google Drive and keep your setup ready every visit.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn()}
+                disabled={isAuthSigningIn}
+                className="mt-1 w-full h-10 rounded-full bg-[var(--btn-neutral)] hover:bg-[var(--btn-neutral-hover)] text-[var(--text)] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <span>{isAuthSigningIn ? 'Signing in…' : 'Log in'}</span>
+              </button>
+              {authNotice && (
+                <div className="text-[11px] text-[var(--coral)] leading-snug">{authNotice}</div>
+              )}
+            </div>
+          ) : (
+            <div ref={isDesktop ? sidebarAccountMenuRef : mobileSidebarAccountMenuRef} className="relative">
+              {sidebarAccountMenuOpen && (
+                <div
+                  role="menu"
+                  className="akuru-modal-enter absolute left-0 right-0 bottom-[calc(100%+8px)] z-50 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1.5 flex flex-col gap-0.5"
+                >
+                  <div className="px-3 py-2 border-b border-[var(--border)]/70 mb-0.5">
+                    <div className="text-[13px] font-semibold text-[var(--text)] truncate">
+                      {authUser.displayName || 'Signed in'}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-muted)] truncate">
+                      {authUser.email}
+                    </div>
+                    {driveFileMeta && (
+                      <div className="text-[10.5px] text-[var(--emerald)] mt-1 inline-flex items-center gap-1">
+                        <Cloud className="w-3 h-3" />
+                        <span>Drive file linked</span>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={driveBusy}
+                    onClick={() => {
+                      setSidebarAccountMenuOpen(false);
+                      setDriveConfirm('save');
+                    }}
+                    className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <CloudUpload className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <span>Save preferences to Drive</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={driveBusy}
+                    onClick={() => {
+                      setSidebarAccountMenuOpen(false);
+                      void handleLoadDrivePreferences();
+                    }}
+                    className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <CloudDownload className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <span>Load from Drive</span>
+                  </button>
+                  {driveFileMeta && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={driveBusy}
+                      onClick={() => {
+                        setSidebarAccountMenuOpen(false);
+                        setDriveConfirm('delete');
+                      }}
+                      className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--coral)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4 shrink-0" />
+                      <span>Delete Drive file</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setSidebarAccountMenuOpen(false);
+                      void handleGoogleSignOut();
+                    }}
+                    className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer border-t border-[var(--border)]/60 mt-0.5 pt-2"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSidebarAccountMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={sidebarAccountMenuOpen}
+                className="w-full rounded-xl px-2 py-1.5 hover:bg-[var(--sidebar-hover)] flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+              >
+                {authUser.photoURL ? (
+                  <img
+                    src={authUser.photoURL}
+                    alt={authUser.displayName || 'User'}
+                    referrerPolicy="no-referrer"
+                    className="w-8 h-8 rounded-full object-cover shrink-0"
+                  />
+                ) : (
+                  <span className="w-8 h-8 rounded-full bg-[#0f4c81] text-[#e8f0fe] text-[13px] font-semibold inline-flex items-center justify-center shrink-0">
+                    {(authUser.displayName || authUser.email || 'U').slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1 leading-tight">
+                  <div className="text-[13.5px] font-semibold text-[var(--text)] truncate">
+                    {authUser.displayName?.split(' ')[0] || authUser.email || 'Account'}
+                  </div>
+                  <div className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5">
+                    {driveFileMeta ? 'Drive synced' : 'Google account'}
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -2028,22 +2381,43 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           </div>
         )}
 
-        {isListening && (
-          <div className="flex items-center justify-between gap-2 px-2.5 pt-0.5 text-[12px] text-[var(--coral)]">
-            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-              <span className="w-2 h-2 rounded-full bg-[var(--coral)] animate-pulse shrink-0" />
-              <span className="truncate">
-                {interimSpeech ||
-                  (speechLang === 'si-LK' ? 'Listening in Sinhala…' : 'Listening in English…')}
+        {(isListening || isRecordingFallback || isTranscribing) && (
+          <div className="flex items-center justify-between gap-2 px-2.5 pt-0.5 text-[12px]">
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate text-[var(--coral)]">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  isTranscribing ? 'bg-[var(--accent)] animate-pulse' : 'bg-[var(--coral)] animate-pulse'
+                }`}
+              />
+              <span className={`truncate ${isTranscribing ? 'text-[var(--accent)]' : ''}`}>
+                {isTranscribing
+                  ? 'Transcribing voice…'
+                  : isRecordingFallback
+                    ? `Recording ${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}…`
+                    : interimSpeech ||
+                      (speechLang === 'si-LK' ? 'Listening in Sinhala…' : 'Listening in English…')}
               </span>
             </span>
-            <button
-              type="button"
-              onClick={handleToggleSpeechLang}
-              className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[11px] font-semibold text-[var(--text)] cursor-pointer shrink-0"
-            >
-              {speechLang === 'si-LK' ? 'සිං' : 'EN'}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!isTranscribing && (
+                <button
+                  type="button"
+                  onClick={handleToggleSpeechLang}
+                  className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] text-[11px] font-semibold text-[var(--text)] cursor-pointer"
+                >
+                  {speechLang === 'si-LK' ? 'සිං' : 'EN'}
+                </button>
+              )}
+              {(isListening || isRecordingFallback) && (
+                <button
+                  type="button"
+                  onClick={cancelVoiceRecording}
+                  className="px-2 py-0.5 rounded-full text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-soft)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -2304,15 +2678,22 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
             <button
               type="button"
               onClick={toggleVoiceInput}
-              title={isListening ? 'Stop voice input' : 'Dictate (EN / Sinhala)'}
-              aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-              className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                isListening
+              disabled={isTranscribing}
+              title={
+                isTranscribing
+                  ? 'Transcribing…'
+                  : isListening || isRecordingFallback
+                    ? 'Stop voice input'
+                    : 'Dictate (EN / Sinhala)'
+              }
+              aria-label={isListening || isRecordingFallback ? 'Stop voice input' : 'Start voice input'}
+              className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                isListening || isRecordingFallback
                   ? 'bg-[var(--coral)] text-[var(--coral-text)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)]'
               }`}
             >
-              {isListening ? (
+              {isListening || isRecordingFallback ? (
                 <MicOff className="w-[18px] h-[18px]" />
               ) : (
                 <Mic className="w-[18px] h-[18px]" />
@@ -2500,116 +2881,118 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {authUser ? (
-              <div ref={accountMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen((v) => !v)}
-                  aria-haspopup="menu"
-                  aria-expanded={accountMenuOpen}
-                  title={authUser.email || 'Google account'}
-                  className="h-8 pl-1 pr-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  {authUser.photoURL ? (
-                    <img
-                      src={authUser.photoURL}
-                      alt={authUser.displayName || 'User'}
-                      referrerPolicy="no-referrer"
-                      className="w-6 h-6 rounded-full object-cover shrink-0"
-                    />
-                  ) : (
-                    <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11.5px] font-semibold inline-flex items-center justify-center shrink-0">
-                      {(authUser.displayName || authUser.email || 'U').slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                  <span className="hidden sm:inline text-[12px] font-medium text-[var(--text)] max-w-[100px] truncate">
-                    {authUser.displayName?.split(' ')[0] || 'Account'}
-                  </span>
-                </button>
-
-                {accountMenuOpen && (
-                  <div
-                    role="menu"
-                    className="akuru-modal-enter absolute right-0 top-[calc(100%+8px)] z-50 w-[240px] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1.5 flex flex-col gap-0.5"
+            <div className={sidebarOpen ? 'lg:hidden' : ''}>
+              {authUser ? (
+                <div ref={accountMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setAccountMenuOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={accountMenuOpen}
+                    title={authUser.email || 'Google account'}
+                    className="h-8 pl-1 pr-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <div className="px-3 py-2 border-b border-[var(--border)]/70 mb-0.5">
-                      <div className="text-[13px] font-semibold text-[var(--text)] truncate">
-                        {authUser.displayName || 'Signed in'}
-                      </div>
-                      <div className="text-[11.5px] text-[var(--text-muted)] truncate">
-                        {authUser.email}
-                      </div>
-                      {driveFileMeta && (
-                        <div className="text-[10.5px] text-[var(--emerald)] mt-1 inline-flex items-center gap-1">
-                          <Cloud className="w-3 h-3" />
-                          <span>Drive file linked</span>
+                    {authUser.photoURL ? (
+                      <img
+                        src={authUser.photoURL}
+                        alt={authUser.displayName || 'User'}
+                        referrerPolicy="no-referrer"
+                        className="w-6 h-6 rounded-full object-cover shrink-0"
+                      />
+                    ) : (
+                      <span className="w-6 h-6 rounded-full bg-[#0f4c81] text-[#e8f0fe] text-[11.5px] font-semibold inline-flex items-center justify-center shrink-0">
+                        {(authUser.displayName || authUser.email || 'U').slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <span className="hidden sm:inline text-[12px] font-medium text-[var(--text)] max-w-[100px] truncate">
+                      {authUser.displayName?.split(' ')[0] || 'Account'}
+                    </span>
+                  </button>
+
+                  {accountMenuOpen && (
+                    <div
+                      role="menu"
+                      className="akuru-modal-enter absolute right-0 top-[calc(100%+8px)] z-50 w-[240px] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1.5 flex flex-col gap-0.5"
+                    >
+                      <div className="px-3 py-2 border-b border-[var(--border)]/70 mb-0.5">
+                        <div className="text-[13px] font-semibold text-[var(--text)] truncate">
+                          {authUser.displayName || 'Signed in'}
                         </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={driveBusy}
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setDriveConfirm('save');
-                      }}
-                      className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <CloudUpload className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                      <span>Save preferences to Drive</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={driveBusy}
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        void handleLoadDrivePreferences();
-                      }}
-                      className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <CloudDownload className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                      <span>Load from Drive</span>
-                    </button>
-                    {driveFileMeta && (
+                        <div className="text-[11.5px] text-[var(--text-muted)] truncate">
+                          {authUser.email}
+                        </div>
+                        {driveFileMeta && (
+                          <div className="text-[10.5px] text-[var(--emerald)] mt-1 inline-flex items-center gap-1">
+                            <Cloud className="w-3 h-3" />
+                            <span>Drive file linked</span>
+                          </div>
+                        )}
+                      </div>
                       <button
                         type="button"
                         role="menuitem"
                         disabled={driveBusy}
                         onClick={() => {
                           setAccountMenuOpen(false);
-                          setDriveConfirm('delete');
+                          setDriveConfirm('save');
                         }}
-                        className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--coral)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                        className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
                       >
-                        <Trash2 className="w-4 h-4 shrink-0" />
-                        <span>Delete Drive file</span>
+                        <CloudUpload className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                        <span>Save preferences to Drive</span>
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        void handleGoogleSignOut();
-                      }}
-                      className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer border-t border-[var(--border)]/60 mt-0.5 pt-2"
-                    >
-                      <LogOut className="w-4 h-4 shrink-0" />
-                      <span>Sign out</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <GoogleSignInButton
-                onClick={() => void handleGoogleSignIn()}
-                disabled={isAuthSigningIn}
-                label={isAuthSigningIn ? 'Signing in…' : 'Sign in'}
-                compact
-              />
-            )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={driveBusy}
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void handleLoadDrivePreferences();
+                        }}
+                        className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <CloudDownload className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                        <span>Load from Drive</span>
+                      </button>
+                      {driveFileMeta && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={driveBusy}
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            setDriveConfirm('delete');
+                          }}
+                          className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--coral)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                          <span>Delete Drive file</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void handleGoogleSignOut();
+                        }}
+                        className="w-full rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--sidebar-hover)] inline-flex items-center gap-2.5 cursor-pointer border-t border-[var(--border)]/60 mt-0.5 pt-2"
+                      >
+                        <LogOut className="w-4 h-4 shrink-0" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <GoogleSignInButton
+                  onClick={() => void handleGoogleSignIn()}
+                  disabled={isAuthSigningIn}
+                  label={isAuthSigningIn ? 'Signing in…' : 'Log in'}
+                  compact
+                />
+              )}
+            </div>
 
             <button
               type="button"
@@ -2697,7 +3080,7 @@ export const AiChatPage: React.FC<AiChatPageProps> = ({
               </div>
             </main>
 
-            <footer className="pb-safe px-3 sm:px-6 pt-1 pb-3 sm:pb-4 shrink-0 bg-[var(--bg)]">
+            <footer className="px-3 sm:px-6 pt-2 pb-[calc(1.35rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(1.85rem+env(safe-area-inset-bottom,0px))] shrink-0 bg-[var(--bg)]">
               {composerNode}
             </footer>
           </>

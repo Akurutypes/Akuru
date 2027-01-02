@@ -227,17 +227,17 @@ const SQL_KEYWORDS = new Set([
   'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'EXISTS', 'IF', 'CONSTRAINT', 'RETURNING', 'WITH',
 ]);
 
-const CLASS_COMMENT = 'text-[#6e7781] dark:text-[#7d8590] italic';
-const CLASS_STRING = 'text-[#116329] dark:text-[#7ee787]';
-const CLASS_KEYWORD = 'text-[#cf222e] dark:text-[#ff7b72] font-medium';
+const CLASS_COMMENT = 'text-[#6e7781] dark:text-[#8b949e] italic';
+const CLASS_STRING = 'text-[#116329] dark:text-[#8fd16f]';
+const CLASS_KEYWORD = 'text-[#cf222e] dark:text-[#ff8383] font-medium';
 const CLASS_NUMBER = 'text-[#0550ae] dark:text-[#79c0ff]';
 const CLASS_FUNC = 'text-[#6639ba] dark:text-[#d2a8ff]';
-const CLASS_TAG = 'text-[#116329] dark:text-[#7ee787]';
-const CLASS_ATTR = 'text-[#0550ae] dark:text-[#79c0ff]';
-const CLASS_KEY = 'text-[#0550ae] dark:text-[#79c0ff]';
-const CLASS_TYPE = 'text-[#953800] dark:text-[#ffa657]';
-const CLASS_VAR = 'text-[#953800] dark:text-[#ffa657]';
-const CLASS_CSS_PROP = 'text-[#0550ae] dark:text-[#79c0ff]';
+const CLASS_TAG = 'text-[#0550ae] dark:text-[#6cb6ff]';
+const CLASS_ATTR = 'text-[#953800] dark:text-[#e5c07b]';
+const CLASS_KEY = 'text-[#0550ae] dark:text-[#6cb6ff]';
+const CLASS_TYPE = 'text-[#953800] dark:text-[#f0c674]';
+const CLASS_VAR = 'text-[#953800] dark:text-[#f0c674]';
+const CLASS_CSS_PROP = 'text-[#0550ae] dark:text-[#6cb6ff]';
 
 function highlightHtmlLine(line: string, keyPrefix: string): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];

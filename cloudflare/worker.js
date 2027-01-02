@@ -1511,7 +1511,7 @@ async function callGroq(env, opts) {
   });
 }
 
-async function transcribeWithGroq(env, audioBase64, audioMimeType) {
+async function transcribeWithGroq(env, audioBase64, audioMimeType, language = '') {
   if (!isSecretSet(env.GROQ_API_KEY)) return '';
   try {
     const bytes = base64ToBytes(audioBase64);
@@ -1528,6 +1528,7 @@ async function transcribeWithGroq(env, audioBase64, audioMimeType) {
     const form = new FormData();
     form.append('file', new Blob([bytes], { type: mime }), `audio.${ext}`);
     form.append('model', 'whisper-large-v3-turbo');
+    if (language) form.append('language', language);
 
     const res = await fetchWithTimeout(
       'https://api.groq.com/openai/v1/audio/transcriptions',
@@ -2537,6 +2538,52 @@ export default {
       } catch {
         return jsonResponse({ ok: false }, 500, origin);
       }
+    }
+
+    // Audio dictation transcription endpoint (POST /transcribe)
+    if (url.pathname === '/transcribe') {
+      const rawAudio = typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+      const audioMimeType =
+        typeof body?.audioMimeType === 'string' && body.audioMimeType.trim()
+          ? body.audioMimeType.trim()
+          : 'audio/webm';
+      const langHint =
+        typeof body?.language === 'string' && body.language.trim()
+          ? body.language.trim().slice(0, 10)
+          : '';
+      if (!rawAudio) {
+        return jsonResponse({ error: 'Missing audio data.' }, 400, origin);
+      }
+      if (base64ToBytes(rawAudio).length > 4_500_000) {
+        return jsonResponse({ error: 'Audio clip is too large (max ~4.5 MB).' }, 413, origin);
+      }
+      let text = await transcribeWithGroq(env, rawAudio, audioMimeType, langHint);
+      if (!text && env?.AI) {
+        const cleanedB64 = stripDataUrlPrefix(rawAudio);
+        const bytes = base64ToBytes(cleanedB64);
+        try {
+          const cfRes = await env.AI.run(CF_AUDIO_PRIMARY, {
+            audio: cleanedB64,
+            ...(langHint ? { language: langHint } : {}),
+          });
+          if (typeof cfRes?.text === 'string' && cfRes.text.trim()) {
+            text = cfRes.text.trim();
+          }
+        } catch {
+          try {
+            const fbRes = await env.AI.run(CF_AUDIO_FALLBACK, { audio: [...bytes] });
+            if (typeof fbRes?.text === 'string' && fbRes.text.trim()) {
+              text = fbRes.text.trim();
+            }
+          } catch {
+            // Fall through
+          }
+        }
+      }
+      if (!text) {
+        return jsonResponse({ error: 'Could not transcribe audio clearly.' }, 502, origin);
+      }
+      return jsonResponse({ text }, 200, origin);
     }
 
     const rawMessages = Array.isArray(body?.messages) ? body.messages : [];

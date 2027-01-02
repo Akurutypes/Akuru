@@ -3,9 +3,9 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Code2,
   Copy,
   Download,
-  FileCode2,
   FileText,
   Mail,
   MessageSquare,
@@ -33,13 +33,13 @@ function sanitizeDownloadFilename(rawName: string | null, ext: string): string {
 }
 
 function renderBlockIcon(kind: CopyBlockKind): React.ReactNode {
-  const cls = 'w-3.5 h-3.5 shrink-0';
-  if (kind === 'terminal') return <Terminal className={`${cls} text-[var(--emerald)]`} />;
+  const cls = 'w-4 h-4 shrink-0';
+  if (kind === 'terminal') return <Terminal className={`${cls} text-[#188038] dark:text-[#81c995]`} />;
   if (kind === 'email') return <Mail className={`${cls} text-[var(--accent)]`} />;
   if (kind === 'message') return <MessageSquare className={`${cls} text-[var(--accent)]`} />;
   if (kind === 'prompt') return <Sparkles className={`${cls} text-[var(--accent)]`} />;
   if (kind === 'text') return <FileText className={`${cls} text-[var(--accent)]`} />;
-  return <FileCode2 className={`${cls} text-[var(--accent)]`} />;
+  return <Code2 className={`${cls} text-[#57606a] dark:text-[#d0d7de]`} />;
 }
 
 const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean }> = ({
@@ -58,7 +58,6 @@ const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean
   const totalLines = lines.length;
   const canCollapse = !isStreaming && totalLines > COLLAPSE_THRESHOLD;
   const visibleLines = canCollapse && !expanded ? lines.slice(0, COLLAPSE_PREVIEW_LINES) : lines;
-  const showLineNumbers = isCodeLike && meta.kind !== 'terminal' && totalLines >= 2;
   const showBottomCopy = !isStreaming && (!canCollapse || expanded) && totalLines > FOOTER_COPY_THRESHOLD;
 
   const handleCopy = async () => {
@@ -80,24 +79,24 @@ const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const copyButton = (compact = false) => (
+  const copyButton = (iconOnly = false) => (
     <button
       type="button"
       onClick={() => void handleCopy()}
-      title={copied ? 'Copied to clipboard' : 'Copy'}
+      title={copied ? 'Copied' : 'Copy'}
       aria-label={copied ? 'Copied' : `Copy ${meta.label}`}
-      className={`inline-flex items-center gap-1.5 rounded-lg font-medium cursor-pointer transition-all active:scale-[0.96] shrink-0 ${
-        compact ? 'px-2.5 py-1 text-[11.5px]' : 'px-2.5 py-1 text-[12px]'
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium cursor-pointer transition-all active:scale-[0.95] shrink-0 ${
+        iconOnly && !copied ? 'w-8 h-8' : 'h-8 px-2.5 text-[12px]'
       } ${
         copied
-          ? 'bg-[#188038]/12 dark:bg-[#81c995]/18 text-[#188038] dark:text-[#81c995] border border-[#188038]/30 dark:border-[#81c995]/35'
+          ? 'bg-[#188038]/12 dark:bg-[#81c995]/18 text-[#188038] dark:text-[#81c995]'
           : isCodeLike
-            ? 'bg-white dark:bg-[#21262d] hover:bg-[#f3f4f6] dark:hover:bg-[#30363d] text-[#24292f] dark:text-[#e6edf3] border border-[#d0d7de] dark:border-[#363c44]'
+            ? 'text-[#57606a] dark:text-[#d0d7de] hover:text-[#1f2328] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.09]'
             : 'bg-[var(--surface)] hover:bg-[var(--accent-soft)] text-[var(--text)] border border-[var(--border)] hover:border-[var(--accent)]/40'
       }`}
     >
-      {copied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
-      <span>{copied ? 'Copied' : 'Copy'}</span>
+      {copied ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
+      {(!iconOnly || copied) && <span>{copied ? 'Copied' : 'Copy'}</span>}
     </button>
   );
 
@@ -160,86 +159,68 @@ const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean
     );
   }
 
-  // Polished IDE-style code & terminal tab
+  // Minimal charcoal code & terminal tab matching reference screenshot
   return (
-    <div className="my-3.5 rounded-2xl border border-[#d0d7de] dark:border-[#30363d] bg-[#f6f8fa] dark:bg-[#0d1117] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[#d0d7de] dark:border-[#30363d] bg-[#eaeef2] dark:bg-[#161b22]">
+    <div className="my-4 rounded-2xl border border-black/[0.07] dark:border-white/[0.07] bg-[#f4f5f7] dark:bg-[#212121] overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
         <div className="flex items-center gap-2 min-w-0">
           {renderBlockIcon(meta.kind)}
-          <span className="text-[12px] font-semibold text-[#24292f] dark:text-[#e6edf3] truncate">
+          <span className="text-[13px] font-semibold tracking-[0.01em] text-[#1f2328] dark:text-[#ececec] truncate">
             {meta.label}
           </span>
           {meta.filename && (
-            <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-[#0d1117] border border-[#d0d7de] dark:border-[#30363d] font-mono-tabular text-[11px] text-[#57606a] dark:text-[#9aa0a6] truncate max-w-[180px]">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/[0.08] font-mono-tabular text-[11px] text-[#57606a] dark:text-[#b4b4b4] truncate max-w-[180px]">
               {meta.filename}
-            </span>
-          )}
-          {totalLines >= 5 && (
-            <span className="hidden md:inline text-[11px] font-mono-tabular text-[#6e7781] dark:text-[#7d8590] shrink-0">
-              {totalLines} lines
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={() => setWrapLines((v) => !v)}
             title={wrapLines ? 'Disable line wrap' : 'Wrap long lines'}
             aria-label={wrapLines ? 'Disable line wrap' : 'Wrap long lines'}
             aria-pressed={wrapLines}
-            className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+            className={`w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
               wrapLines
-                ? 'bg-[#dbeafe] dark:bg-[#1f6feb]/25 text-[#0969da] dark:text-[#79c0ff]'
-                : 'text-[#57606a] dark:text-[#9aa0a6] hover:text-[#24292f] dark:hover:text-[#e6edf3] hover:bg-black/5 dark:hover:bg-white/10'
+                ? 'bg-[#dbeafe] dark:bg-white/[0.14] text-[#0969da] dark:text-white'
+                : 'text-[#57606a] dark:text-[#b4b4b4] hover:text-[#1f2328] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.09]'
             }`}
           >
-            <WrapText className="w-3.5 h-3.5" />
+            <WrapText className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={handleDownload}
             title={`Download ${sanitizeDownloadFilename(meta.filename, meta.ext)}`}
             aria-label={`Download ${meta.label}`}
-            className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[#57606a] dark:text-[#9aa0a6] hover:text-[#24292f] dark:hover:text-[#e6edf3] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#57606a] dark:text-[#b4b4b4] hover:text-[#1f2328] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.09] cursor-pointer transition-colors"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4" />
           </button>
-          {copyButton()}
+          {copyButton(true)}
         </div>
       </div>
 
       <div className="relative">
         <pre
-          className={`thin-scroll m-0 px-3.5 py-3 text-[12.8px] sm:text-[13px] leading-[1.62] font-mono-tabular text-[#1f2328] dark:text-[#e6edf3] ${
+          className={`thin-scroll m-0 px-5 pt-2 pb-4 text-[13px] sm:text-[13.5px] leading-[1.68] font-mono-tabular text-[#1f2328] dark:text-[#ececec] ${
             wrapLines ? 'whitespace-pre-wrap break-words' : 'overflow-x-auto whitespace-pre'
           }`}
         >
           <code className="block">
             {visibleLines.map((line, idx) => (
-              <span
-                key={idx}
-                className={showLineNumbers ? 'flex items-start gap-3.5' : 'block'}
-              >
-                {showLineNumbers && (
-                  <span
-                    aria-hidden="true"
-                    className="select-none shrink-0 w-7 text-right text-[11.5px] leading-[1.78] text-[#8c959f] dark:text-[#484f58]"
-                  >
-                    {idx + 1}
-                  </span>
-                )}
-                <span className={showLineNumbers ? 'min-w-0 flex-1' : ''}>
-                  {line ? highlightCodeLine(line, meta.lang, idx) : ' '}
-                </span>
+              <span key={idx} className="block">
+                {line ? highlightCodeLine(line, meta.lang, idx) : ' '}
               </span>
             ))}
           </code>
         </pre>
 
         {showBottomCopy && (
-          <div className="flex justify-end px-3 pb-2.5 pt-0.5">
-            {copyButton(true)}
+          <div className="flex justify-end px-3.5 pb-3 pt-0.5">
+            {copyButton(false)}
           </div>
         )}
 
@@ -247,12 +228,12 @@ const CodeBlock: React.FC<{ rawInfo: string; code: string; isStreaming?: boolean
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="w-full flex items-center justify-center gap-1.5 py-2 border-t border-[#d0d7de] dark:border-[#30363d] bg-[#eaeef2]/80 dark:bg-[#161b22]/90 hover:bg-[#eaeef2] dark:hover:bg-[#1c2128] text-[12px] font-medium text-[#57606a] dark:text-[#9aa0a6] hover:text-[#24292f] dark:hover:text-[#e6edf3] cursor-pointer transition-colors"
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 border-t border-black/[0.07] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.03] hover:bg-black/[0.06] dark:hover:bg-white/[0.07] text-[12px] font-medium text-[#57606a] dark:text-[#b4b4b4] hover:text-[#1f2328] dark:hover:text-white cursor-pointer transition-colors"
           >
             {expanded ? (
               <>
                 <ChevronUp className="w-3.5 h-3.5" />
-                <span>Collapse code</span>
+                <span>Show less</span>
               </>
             ) : (
               <>
@@ -318,7 +299,7 @@ function renderInline(
       nodes.push(
         <code
           key={key}
-          className="px-1.5 py-0.5 rounded-md bg-[var(--surface-soft)] border border-[var(--border)] font-mono-tabular text-[0.87em] text-[var(--text)]"
+          className="px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/[0.11] font-mono-tabular text-[0.87em] text-[var(--text)]"
         >
           {token.slice(1, -1)}
         </code>

@@ -99,6 +99,33 @@ export function loadAiThreads(): AiChatThread[] {
   }
 }
 
+export async function transcribeAudioClip(
+  audioBase64: string,
+  audioMimeType: string,
+  language?: string
+): Promise<{ text: string; unavailable?: boolean }> {
+  const endpoint = `${AI_WORKER_URL.replace(/\/+$/, '')}/transcribe`;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioBase64,
+        audioMimeType,
+        ...(language ? { language } : {}),
+      }),
+    });
+    if (res.status === 404 || res.status === 405) {
+      return { text: '', unavailable: true };
+    }
+    if (!res.ok) return { text: '' };
+    const data = (await res.json()) as { text?: string };
+    return { text: typeof data?.text === 'string' ? data.text.trim() : '' };
+  } catch {
+    return { text: '', unavailable: true };
+  }
+}
+
 export function saveAiThreads(threads: AiChatThread[]): void {
   try {
     localStorage.setItem(

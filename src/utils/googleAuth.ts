@@ -1,8 +1,10 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
   type User,
 } from 'firebase/auth';
@@ -12,6 +14,9 @@ export const SCOPES = ['https://www.googleapis.com/auth/drive.file'] as const;
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
+void setPersistence(auth, browserLocalPersistence).catch(() => {
+  // Fallback to Firebase default persistence if storage is restricted
+});
 
 const provider = new GoogleAuthProvider();
 for (const scope of SCOPES) {
@@ -19,44 +24,39 @@ for (const scope of SCOPES) {
 }
 provider.setCustomParameters({ prompt: 'select_account' });
 
-let isSigningIn = false;
-// Strictly in-memory token cache — never stored in localStorage or sessionStorage.
+// Strictly in-memory Drive OAuth access token cache — never stored in localStorage.
+// The Firebase Auth user session itself stays persisted across page refreshes.
 let cachedAccessToken: string | null = null;
 
 export type AuthUser = User;
 
 export function initAuth(
-  onAuthSuccess?: (user: User, token: string) => void,
-  onAuthFailure?: (user: User | null) => void
+  onAuthState?: (user: User | null, accessToken: string | null) => void
 ): () => void {
   return onAuthStateChanged(auth, (user: User | null) => {
     if (user) {
-      if (cachedAccessToken) {
-        onAuthSuccess?.(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        onAuthFailure?.(user);
-      }
+      onAuthState?.(user, cachedAccessToken);
     } else {
       cachedAccessToken = null;
-      onAuthFailure?.(null);
+      onAuthState?.(null, null);
     }
   });
 }
 
-export async function googleSignIn(): Promise<{ user: User; accessToken: string }> {
-  try {
-    isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Could not obtain Google Drive permission. Please try signing in again.');
-    }
-    cachedAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedAccessToken };
-  } finally {
-    isSigningIn = false;
+export async function googleSignIn(
+  options?: { loginHint?: string | null }
+): Promise<{ user: User; accessToken: string }> {
+  const customParams: Record<string, string> = options?.loginHint
+    ? { login_hint: options.loginHint }
+    : { prompt: 'select_account' };
+  provider.setCustomParameters(customParams);
+  const result = await signInWithPopup(auth, provider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  if (!credential?.accessToken) {
+    throw new Error('Could not obtain Google Drive permission. Please try signing in again.');
   }
+  cachedAccessToken = credential.accessToken;
+  return { user: result.user, accessToken: cachedAccessToken };
 }
 
 export function getAccessToken(): string | null {
